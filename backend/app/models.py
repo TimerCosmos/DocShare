@@ -1,7 +1,8 @@
 from datetime import datetime, timezone
+from typing import Any
 import uuid
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text, Uuid
+from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, LargeBinary, String, Text, UniqueConstraint, Uuid
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -88,8 +89,15 @@ class Document(Base):
         index=True,
         nullable=False,
     )
+    kind: Mapped[str] = mapped_column(
+        String(16),
+        nullable=False,
+        default="document",
+        server_default="document",
+    )
     title: Mapped[str] = mapped_column(String(200), nullable=False, default="Untitled document")
     content_html: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    sheet_data: Mapped[dict[str, Any] | None] = mapped_column(JSON(none_as_null=True), nullable=True)
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
@@ -131,6 +139,26 @@ class DocumentShare(Base):
 
     document: Mapped[Document] = relationship(back_populates="shares")
     user: Mapped[User] = relationship(back_populates="shared_documents")
+
+
+class DocumentFont(Base):
+    """An uploaded font. It belongs to a document so that everyone who opens it sees the font."""
+
+    __tablename__ = "document_fonts"
+    __table_args__ = (UniqueConstraint("document_id", "name"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        primary_key=True,
+        default=uuid.uuid4,
+    )
+    document_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("documents.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    name: Mapped[str] = mapped_column(String(80), nullable=False)
+    media_type: Mapped[str] = mapped_column(String(40), nullable=False)
+    data: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
 
 
 class Notification(Base):

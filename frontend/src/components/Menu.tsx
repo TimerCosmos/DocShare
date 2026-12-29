@@ -5,10 +5,11 @@ interface MenuProps {
   label: string
   trigger: ReactNode
   triggerClassName: string
+  align?: 'left' | 'right'
   children: (close: () => void) => ReactNode
 }
 
-export function Menu({ label, trigger, triggerClassName, children }: MenuProps) {
+export function Menu({ label, trigger, triggerClassName, align = 'right', children }: MenuProps) {
   const [open, setOpen] = useState(false)
   const containerRef = useRef<HTMLDivElement | null>(null)
   const close = useCallback(() => setOpen(false), [])
@@ -22,6 +23,8 @@ export function Menu({ label, trigger, triggerClassName, children }: MenuProps) 
         aria-haspopup="menu"
         aria-expanded={open}
         title={label}
+        // Keeps the text selected in the editor while its menus are used.
+        onMouseDown={(event) => event.preventDefault()}
         onClick={() => setOpen((prev) => !prev)}
         className={triggerClassName}
       >
@@ -31,7 +34,7 @@ export function Menu({ label, trigger, triggerClassName, children }: MenuProps) 
         <div
           role="menu"
           aria-label={label}
-          className="absolute right-0 top-full z-40 mt-1.5 min-w-48 rounded-xl border border-sage-200 bg-white py-1.5 shadow-xl dark:border-sage-700 dark:bg-sage-900"
+          className={`absolute ${align === 'left' ? 'left-0' : 'right-0'} top-full z-40 mt-1.5 min-w-48 rounded-xl border border-sage-200 bg-white py-1.5 shadow-xl dark:border-sage-700 dark:bg-sage-900`}
         >
           {children(close)}
         </div>
@@ -52,6 +55,7 @@ export function MenuItem({ onSelect, danger = false, hint, children }: MenuItemP
     <button
       type="button"
       role="menuitem"
+      onMouseDown={(event) => event.preventDefault()}
       onClick={onSelect}
       className={`block w-full px-3.5 py-2 text-left text-sm cursor-pointer ${
         danger

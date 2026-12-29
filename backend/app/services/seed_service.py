@@ -25,8 +25,8 @@ WELCOME_HTML = (
 )
 
 
-def ensure_auth_schema_compatibility(engine: Engine) -> None:
-    """Safely add auth columns to pre-existing local SQLite databases created before password auth."""
+def add_missing_columns(engine: Engine) -> None:
+    """Add columns introduced after a database was first created. create_all only adds tables."""
     inspector = inspect(engine)
     if not inspector.has_table("users"):
         return
@@ -43,6 +43,18 @@ def ensure_auth_schema_compatibility(engine: Engine) -> None:
                 text("UPDATE users SET created_at = :now WHERE created_at IS NULL"),
                 {"now": utc_now()},
             )
+
+        if inspector.has_table("documents"):
+            document_columns = {col["name"] for col in inspector.get_columns("documents")}
+            if "kind" not in document_columns:
+                conn.execute(
+                    text(
+                        "ALTER TABLE documents "
+                        "ADD COLUMN kind VARCHAR(16) NOT NULL DEFAULT 'document'"
+                    )
+                )
+            if "sheet_data" not in document_columns:
+                conn.execute(text("ALTER TABLE documents ADD COLUMN sheet_data JSON"))
 
 
 def seed_initial_data(db: Session, settings: Settings) -> None:

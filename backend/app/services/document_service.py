@@ -6,7 +6,7 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session, joinedload
 
 from app.models import Document, DocumentShare, User, utc_now
-from app.schemas import DocumentRole
+from app.schemas import DocumentKind, DocumentRole, SheetData
 from app.services.sanitization import normalize_title, sanitize_html
 
 RequiredPermission = Literal["read", "edit", "manage_shares", "delete"]
@@ -108,18 +108,37 @@ def list_documents(
     return owned, shared
 
 
+def _check_content_matches_kind(
+    kind: str,
+    *,
+    content_html: str | None,
+    sheet_data: SheetData | None,
+) -> None:
+    if kind == "sheet" and content_html is not None:
+        raise HTTPException(status_code=400, detail="A sheet cannot hold document text.")
+    if kind != "sheet" and sheet_data is not None:
+        raise HTTPException(status_code=400, detail="A document cannot hold sheet cells.")
+
+
 def create_document(
     db: Session,
     owner: User,
     *,
+    kind: DocumentKind = "document",
     title: str | None = None,
     content_html: str | None = None,
+    sheet_data: SheetData | None = None,
 ) -> Document:
+    _check_content_matches_kind(kind, content_html=content_html, sheet_data=sheet_data)
+    if kind == "sheet" and sheet_data is None:
+        sheet_data = SheetData()
     now = utc_now()
     document = Document(
         owner_id=owner.id,
-        title=normalize_title(title),
+        kind=kind,
+        title=normalize_title(title, kind),
         content_html=sanitize_html(content_html),
+        sheet_data=sheet_data.model_dump() if sheet_data else None,
         version=1,
         created_at=now,
         updated_at=now,
@@ -144,6 +163,7 @@ def update_document(
     version: int,
     title: str | None = None,
     content_html: str | None = None,
+    sheet_data: SheetData | None = None,
     title_provided: bool = False,
     content_provided: bool = False,
 ) -> tuple[Document, DocumentRole]:
@@ -153,13 +173,16 @@ def update_document(
         user,
         permission="edit",
     )
+    _check_content_matches_kind(document.kind, content_html=content_html, sheet_data=sheet_data)
 
     values: dict[str, object] = {
         "version": Document.version + 1,
         "updated_at": utc_now(),
     }
     if title_provided:
-        values["title"] = normalize_title(title)
+        values["title"] = normalize_title(title, document.kind)
+    if sheet_data is not None:
+        values["sheet_data"] = sheet_data.model_dump()
     if content_provided:
         values["content_html"] = sanitize_html(content_html)
 

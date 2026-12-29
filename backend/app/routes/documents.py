@@ -27,12 +27,14 @@ def _as_utc(dt: datetime) -> datetime:
 def _to_summary(doc: Document, role: DocumentRole) -> DocumentSummaryOut:
     return DocumentSummaryOut(
         id=doc.id,
+        kind=doc.kind,
         title=doc.title,
         owner_id=doc.owner_id,
         owner_name=doc.owner.name,
         owner_email=doc.owner.email,
         current_user_role=role,
         preview_html=make_preview_html(doc.content_html),
+        sheet_data=doc.sheet_data,
         version=doc.version,
         created_at=_as_utc(doc.created_at),
         updated_at=_as_utc(doc.updated_at),
@@ -42,6 +44,7 @@ def _to_summary(doc: Document, role: DocumentRole) -> DocumentSummaryOut:
 def _to_detail(doc: Document, role: DocumentRole) -> DocumentDetailOut:
     return DocumentDetailOut(
         id=doc.id,
+        kind=doc.kind,
         title=doc.title,
         content_html=doc.content_html,
         owner_id=doc.owner_id,
@@ -49,6 +52,7 @@ def _to_detail(doc: Document, role: DocumentRole) -> DocumentDetailOut:
         owner_email=doc.owner.email,
         current_user_role=role,
         preview_html=make_preview_html(doc.content_html),
+        sheet_data=doc.sheet_data,
         version=doc.version,
         created_at=_as_utc(doc.created_at),
         updated_at=_as_utc(doc.updated_at),
@@ -77,8 +81,10 @@ def create_document(
     doc = document_service.create_document(
         db,
         current_user,
+        kind=body.kind,
         title=body.title,
         content_html=body.content_html,
+        sheet_data=body.sheet_data,
     )
     return _to_detail(doc, "owner")
 
@@ -129,6 +135,7 @@ def update_document(
         version=payload.version,
         title=payload.title,
         content_html=payload.content_html,
+        sheet_data=payload.sheet_data,
         title_provided="title" in fields,
         content_provided="content_html" in fields,
     )
