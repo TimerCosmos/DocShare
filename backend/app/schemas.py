@@ -44,6 +44,7 @@ class DocumentSummaryOut(BaseModel):
     owner_name: str
     owner_email: str
     current_user_role: DocumentRole
+    preview_html: str
     version: int
     created_at: datetime
     updated_at: datetime

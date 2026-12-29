@@ -3,11 +3,13 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Write, import and share documents with your team." />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>DocShare</title>
     <script>
       (function () {
         try {
-          var saved = localStorage.getItem('docshare.theme');
+          var saved = localStorage.getItem('docshare.theme-preference');
           var isDark =
             saved === 'dark' ||
             (saved !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
@@ -17,7 +19,7 @@
       })();
     </script>
   </head>
-  <body class="bg-slate-50 text-slate-900 antialiased dark:bg-slate-950 dark:text-slate-100">
+  <body class="bg-sage-50 text-sage-900 antialiased dark:bg-sage-950 dark:text-sage-100">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

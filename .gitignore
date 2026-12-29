@@ -14,6 +14,8 @@ node_modules/
 frontend/dist/
 frontend/.vite/
 npm-debug.log*
+frontend/test-results/
+frontend/playwright-report/
 
 # Environment & IDE
 .env

@@ -33,10 +33,15 @@ def list_notifications(
 @router.get("/stream")
 async def stream_notifications(
     request: Request,
+    db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
     hub: NotificationHub = Depends(get_notification_hub),
 ) -> StreamingResponse:
-    subscriber = hub.subscribe(current_user.id)
+    user_id = current_user.id
+    # FastAPI only runs get_db's cleanup when the response ends. This response stays open for as
+    # long as the tab does, so hand the connection back now or open tabs would drain the pool.
+    db.close()
+    subscriber = hub.subscribe(user_id)
 
     async def event_generator() -> AsyncGenerator[str, None]:
         try:
@@ -55,7 +60,7 @@ async def stream_notifications(
         except asyncio.CancelledError:
             pass
         finally:
-            hub.unsubscribe(current_user.id, subscriber)
+            hub.unsubscribe(user_id, subscriber)
 
     return StreamingResponse(
         event_generator(),

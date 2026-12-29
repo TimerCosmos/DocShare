@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { api } from '../api/client'
+import { LogoMark } from '../components/Logo'
 import { ThemeToggle } from '../components/ThemeToggle'
 import { useAuth } from '../context/AuthContext'
 import type { HealthResponse } from '../types/api'
@@ -64,8 +65,8 @@ export function LoginPage({ initialMode = 'login' }: { initialMode?: AuthMode })
 
   if (authLoading) {
     return (
-      <main className="min-h-screen bg-slate-50 flex items-center justify-center p-6 dark:bg-slate-950">
-        <div className="text-sm text-slate-500 dark:text-slate-400">Checking session…</div>
+      <main className="min-h-screen bg-sage-50 flex items-center justify-center p-6 dark:bg-sage-950">
+        <div className="text-sm text-sage-500 dark:text-sage-400">Checking session…</div>
       </main>
     )
   }
@@ -134,31 +135,29 @@ export function LoginPage({ initialMode = 'login' }: { initialMode?: AuthMode })
   }
 
   return (
-    <main className="relative min-h-screen bg-slate-50 flex flex-col items-center justify-center px-4 py-12 dark:bg-slate-950">
+    <main className="relative min-h-screen bg-sage-50 flex flex-col items-center justify-center px-4 py-12 dark:bg-sage-950">
       <div className="absolute right-4 top-4 sm:right-6 sm:top-6">
         <ThemeToggle />
       </div>
 
       <div className="w-full max-w-md">
         <div className="text-center mb-7">
-          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-blue-600 text-lg font-bold text-white shadow-sm">
-            D
-          </div>
-          <h1 className="mt-4 text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-50">
+          <LogoMark className="mx-auto h-12 w-12" />
+          <h1 className="mt-4 text-2xl font-semibold tracking-tight text-sage-900 dark:text-sage-50">
             {mode === 'login' ? 'Sign in to DocShare' : 'Create your DocShare account'}
           </h1>
-          <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-400">
+          <p className="mt-1.5 text-sm text-sage-600 dark:text-sage-400">
             {mode === 'login'
               ? 'Access your documents and shared drafts securely.'
               : 'Sign up with a strong password to start collaborating.'}
           </p>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <div className="rounded-xl border border-sage-200 bg-white p-6 shadow-sm dark:border-sage-800 dark:bg-sage-900">
           <div
             role="tablist"
             aria-label="Authentication mode"
-            className="grid grid-cols-2 rounded-lg bg-slate-100 p-1 text-sm font-medium dark:bg-slate-800"
+            className="grid grid-cols-2 rounded-lg bg-sage-100 p-1 text-sm font-medium dark:bg-sage-800"
           >
             <button
               type="button"
@@ -167,8 +166,8 @@ export function LoginPage({ initialMode = 'login' }: { initialMode?: AuthMode })
               onClick={() => switchMode('login')}
               className={`rounded-md py-1.5 transition cursor-pointer ${
                 mode === 'login'
-                  ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-700 dark:text-slate-50'
-                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+                  ? 'bg-white text-sage-900 shadow-xs dark:bg-sage-700 dark:text-sage-50'
+                  : 'text-sage-600 hover:text-sage-900 dark:text-sage-400 dark:hover:text-sage-200'
               }`}
             >
               Sign in
@@ -180,8 +179,8 @@ export function LoginPage({ initialMode = 'login' }: { initialMode?: AuthMode })
               onClick={() => switchMode('register')}
               className={`rounded-md py-1.5 transition cursor-pointer ${
                 mode === 'register'
-                  ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-700 dark:text-slate-50'
-                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+                  ? 'bg-white text-sage-900 shadow-xs dark:bg-sage-700 dark:text-sage-50'
+                  : 'text-sage-600 hover:text-sage-900 dark:text-sage-400 dark:hover:text-sage-200'
               }`}
             >
               Create account
@@ -202,7 +201,7 @@ export function LoginPage({ initialMode = 'login' }: { initialMode?: AuthMode })
               <div>
                 <label
                   htmlFor="auth-name"
-                  className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+                  className="block text-xs font-medium text-sage-700 dark:text-sage-300"
                 >
                   Full name
                 </label>
@@ -215,7 +214,7 @@ export function LoginPage({ initialMode = 'login' }: { initialMode?: AuthMode })
                   disabled={submitting}
                   onChange={(event) => setName(event.target.value)}
                   placeholder="Alex Rivera"
-                  className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500"
+                  className="mt-1.5 w-full rounded-lg border border-sage-300 bg-white px-3 py-2 text-sm text-sage-900 placeholder:text-sage-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 dark:border-sage-700 dark:bg-sage-800 dark:text-sage-100 dark:placeholder:text-sage-500"
                 />
               </div>
             )}
@@ -223,7 +222,7 @@ export function LoginPage({ initialMode = 'login' }: { initialMode?: AuthMode })
             <div>
               <label
                 htmlFor="auth-email"
-                className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+                className="block text-xs font-medium text-sage-700 dark:text-sage-300"
               >
                 Email address
               </label>
@@ -235,7 +234,7 @@ export function LoginPage({ initialMode = 'login' }: { initialMode?: AuthMode })
                 disabled={submitting}
                 onChange={(event) => setEmail(event.target.value)}
                 placeholder="alice@demo.test"
-                className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500"
+                className="mt-1.5 w-full rounded-lg border border-sage-300 bg-white px-3 py-2 text-sm text-sage-900 placeholder:text-sage-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 dark:border-sage-700 dark:bg-sage-800 dark:text-sage-100 dark:placeholder:text-sage-500"
               />
             </div>
 
@@ -243,14 +242,14 @@ export function LoginPage({ initialMode = 'login' }: { initialMode?: AuthMode })
               <div className="flex items-center justify-between">
                 <label
                   htmlFor="auth-password"
-                  className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+                  className="block text-xs font-medium text-sage-700 dark:text-sage-300"
                 >
                   Password
                 </label>
                 <button
                   type="button"
                   onClick={() => setShowPassword((prev) => !prev)}
-                  className="text-xs font-medium text-blue-600 hover:text-blue-700 cursor-pointer dark:text-blue-400 dark:hover:text-blue-300"
+                  className="text-xs font-medium text-brand-600 hover:text-brand-700 cursor-pointer dark:text-brand-400 dark:hover:text-brand-300"
                 >
                   {showPassword ? 'Hide' : 'Show'}
                 </button>
@@ -263,7 +262,7 @@ export function LoginPage({ initialMode = 'login' }: { initialMode?: AuthMode })
                 disabled={submitting}
                 onChange={(event) => setPassword(event.target.value)}
                 placeholder={mode === 'login' ? 'Enter your password' : 'Create a strong password'}
-                className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500"
+                className="mt-1.5 w-full rounded-lg border border-sage-300 bg-white px-3 py-2 text-sm text-sage-900 placeholder:text-sage-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 dark:border-sage-700 dark:bg-sage-800 dark:text-sage-100 dark:placeholder:text-sage-500"
               />
 
               {mode === 'register' && (
@@ -273,15 +272,15 @@ export function LoginPage({ initialMode = 'login' }: { initialMode?: AuthMode })
                       key={rule.label}
                       className={`flex items-center gap-1.5 ${
                         rule.met
-                          ? 'text-emerald-700 dark:text-emerald-400'
-                          : 'text-slate-500 dark:text-slate-400'
+                          ? 'text-brand-700 dark:text-brand-400'
+                          : 'text-sage-500 dark:text-sage-400'
                       }`}
                     >
                       <span
                         className={`h-1.5 w-1.5 rounded-full ${
                           rule.met
-                            ? 'bg-emerald-500 dark:bg-emerald-400'
-                            : 'bg-slate-300 dark:bg-slate-600'
+                            ? 'bg-brand-500 dark:bg-brand-400'
+                            : 'bg-sage-300 dark:bg-sage-600'
                         }`}
                       />
                       {rule.label}
@@ -295,7 +294,7 @@ export function LoginPage({ initialMode = 'login' }: { initialMode?: AuthMode })
               <div>
                 <label
                   htmlFor="auth-confirm-password"
-                  className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+                  className="block text-xs font-medium text-sage-700 dark:text-sage-300"
                 >
                   Confirm password
                 </label>
@@ -307,7 +306,7 @@ export function LoginPage({ initialMode = 'login' }: { initialMode?: AuthMode })
                   disabled={submitting}
                   onChange={(event) => setConfirmPassword(event.target.value)}
                   placeholder="Re-enter your password"
-                  className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500"
+                  className="mt-1.5 w-full rounded-lg border border-sage-300 bg-white px-3 py-2 text-sm text-sage-900 placeholder:text-sage-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 dark:border-sage-700 dark:bg-sage-800 dark:text-sage-100 dark:placeholder:text-sage-500"
                 />
               </div>
             )}
@@ -315,7 +314,7 @@ export function LoginPage({ initialMode = 'login' }: { initialMode?: AuthMode })
             <button
               type="submit"
               disabled={submitting}
-              className="w-full rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-1 disabled:opacity-60 cursor-pointer dark:focus:ring-offset-slate-900"
+              className="w-full rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm hover:bg-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-1 disabled:opacity-60 cursor-pointer dark:focus:ring-offset-sage-900"
             >
               {submitting
                 ? mode === 'login'
@@ -328,12 +327,12 @@ export function LoginPage({ initialMode = 'login' }: { initialMode?: AuthMode })
           </form>
         </div>
 
-        <div className="mt-5 rounded-xl border border-slate-200 bg-white/80 p-4 dark:border-slate-800 dark:bg-slate-900/80">
+        <div className="mt-5 rounded-xl border border-sage-200 bg-white/80 p-4 dark:border-sage-800 dark:bg-sage-900/80">
           <div className="flex items-center justify-between text-xs">
-            <span className="font-semibold text-slate-700 dark:text-slate-300">
+            <span className="font-semibold text-sage-700 dark:text-sage-300">
               Seeded demo accounts
             </span>
-            <span className="font-mono text-slate-500 dark:text-slate-400">
+            <span className="font-mono text-sage-500 dark:text-sage-400">
               Password: {DEMO_PASSWORD}
             </span>
           </div>
@@ -343,12 +342,12 @@ export function LoginPage({ initialMode = 'login' }: { initialMode?: AuthMode })
                 key={account.email}
                 type="button"
                 onClick={() => fillDemoAccount(account.email)}
-                className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-left transition hover:border-blue-300 hover:bg-blue-50/50 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:hover:border-blue-500/60 dark:hover:bg-slate-700/80"
+                className="rounded-lg border border-sage-200 bg-sage-50 px-2.5 py-2 text-left transition hover:border-brand-300 hover:bg-brand-50/50 cursor-pointer dark:border-sage-700 dark:bg-sage-800 dark:hover:border-brand-500/60 dark:hover:bg-sage-700/80"
               >
-                <div className="text-xs font-semibold text-slate-800 dark:text-slate-100">
+                <div className="text-xs font-semibold text-sage-800 dark:text-sage-100">
                   {account.name}
                 </div>
-                <div className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+                <div className="truncate text-[11px] text-sage-500 dark:text-sage-400">
                   {account.email}
                 </div>
               </button>
@@ -356,7 +355,7 @@ export function LoginPage({ initialMode = 'login' }: { initialMode?: AuthMode })
           </div>
         </div>
 
-        <div className="mt-6 flex items-center justify-center text-xs text-slate-500 dark:text-slate-400">
+        <div className="mt-6 flex items-center justify-center text-xs text-sage-500 dark:text-sage-400">
           {healthError ? (
             <span className="inline-flex items-center gap-1.5 text-red-600 dark:text-red-400">
               <span className="h-2 w-2 rounded-full bg-red-500" />
@@ -364,7 +363,7 @@ export function LoginPage({ initialMode = 'login' }: { initialMode?: AuthMode })
             </span>
           ) : health ? (
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-emerald-500" />
+              <span className="h-2 w-2 rounded-full bg-brand-500" />
               API {health.status} · Database {health.database}
             </span>
           ) : (

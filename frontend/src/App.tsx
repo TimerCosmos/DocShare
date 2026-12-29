@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { createBrowserRouter, Navigate, Outlet } from 'react-router-dom'
 import { NotificationToast } from './components/NotificationBell'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import { NotificationProvider } from './context/NotificationContext'
@@ -12,8 +12,8 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
 
   if (loading) {
     return (
-      <main className="min-h-screen bg-slate-50 flex items-center justify-center p-6 dark:bg-slate-950">
-        <div className="text-sm text-slate-500 dark:text-slate-400">Checking session…</div>
+      <main className="min-h-screen bg-sage-50 flex items-center justify-center p-6 dark:bg-sage-950">
+        <div className="text-sm text-sage-500 dark:text-sage-400">Checking session…</div>
       </main>
     )
   }
@@ -25,32 +25,12 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
   return <>{children}</>
 }
 
-export function App() {
+function AppProviders() {
   return (
     <ThemeProvider>
       <AuthProvider>
         <NotificationProvider>
-          <Routes>
-            <Route path="/login" element={<LoginPage initialMode="login" />} />
-            <Route path="/register" element={<LoginPage initialMode="register" />} />
-            <Route
-              path="/"
-              element={
-                <ProtectedRoute>
-                  <DocumentsPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/documents/:id"
-              element={
-                <ProtectedRoute>
-                  <EditorPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
+          <Outlet />
           <NotificationToast />
         </NotificationProvider>
       </AuthProvider>
@@ -58,4 +38,29 @@ export function App() {
   )
 }
 
-export default App
+export const router = createBrowserRouter([
+  {
+    element: <AppProviders />,
+    children: [
+      { path: '/login', element: <LoginPage initialMode="login" /> },
+      { path: '/register', element: <LoginPage initialMode="register" /> },
+      {
+        path: '/',
+        element: (
+          <ProtectedRoute>
+            <DocumentsPage />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: '/documents/:id',
+        element: (
+          <ProtectedRoute>
+            <EditorPage />
+          </ProtectedRoute>
+        ),
+      },
+      { path: '*', element: <Navigate to="/" replace /> },
+    ],
+  },
+])

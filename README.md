@@ -6,10 +6,12 @@ A lightweight collaborative document editor inspired by Google Docs, built with 
 
 - **Secure authentication**: Email + password **Sign Up**, **Sign In**, and **Sign Out** with memory-hard `scrypt` password hashing, password strength validation, `HttpOnly` + `SameSite=Lax` signed session cookies, server-side session revocation (`user_sessions` table), and session-bound `X-CSRF-Token` CSRF protection on all state-changing requests.
 - **Document management**: Separate **My documents** and **Shared with me** lists (newest first), document creation, inline click-to-rename, and owner-only deletion.
-- **Rich text editor**: Page-like Tiptap 3 editor with reactive toolbar controls (Bold, Italic, Underline, H1, H2, H3, Bulleted list, Numbered list, Undo, Redo).
-- **Autosave & conflict safety**: Single-flight autosave 1 second after typing stops, leave-page flush + tab-close warning, atomic SQL version checks (`409 Conflict` stops saving and offers **Reload** and **Copy my version**).
-- **Sharing & access control**: Single shared access helper across all document endpoints (`404` for no access, `403` for non-owner share/delete actions), inline share dialog with add/remove collaborators.
-- **File import**: Import `.txt`, `.md`, and `.docx` files up to 2 MB, sanitized through `nh3` on every save and import.
+- **Workspace**: Full-width home with search, templates, and cards that show a live preview and your access level. Light, dark, and system themes.
+- **Export**: Markdown download, or PDF through the browser's print window (always dark text on white).
+- **Rich text editor**: Page-like Tiptap 3 editor with an outline of headings, document details, and reactive toolbar controls (Bold, Italic, Underline, H1, H2, H3, Bulleted list, Numbered list, Undo, Redo).
+- **Autosave & conflict safety**: Single-flight autosave 1 second after typing stops, leave-page flush + tab-close warning, a prompt before leaving when a save fails, atomic SQL version checks (`409 Conflict` stops saving and offers **Reload** and **Copy my version**).
+- **Sharing & access control**: Single shared access helper across all document endpoints (`404` for no access, `403` for non-owner share/delete actions), viewer, editor, and manager roles, and live share notifications.
+- **File import**: Import `.txt`, `.md`, and `.docx` files up to 2 MB, sanitized through `nh3` on every save and import. Images inside `.docx` files are not imported.
 
 ---
 
@@ -111,7 +113,8 @@ docker build -t docshare .
 ```bash
 docker run --rm -p 8000:8000 \
   -e PORT=8000 \
-  -e JWT_SECRET="replace-with-a-long-random-secret" \
+  -e COOKIE_SECURE=false \
+  -e JWT_SECRET="$(openssl rand -hex 32)" \
   docshare
 ```
 
@@ -120,13 +123,46 @@ docker run --rm -p 8000:8000 \
 ```bash
 docker run --rm -p 8000:8000 \
   -e PORT=8000 \
-  -e COOKIE_SECURE=true \
   -e DATABASE_URL="postgresql://user:password@host:5432/docshare" \
-  -e JWT_SECRET="replace-with-a-long-random-secret" \
+  -e JWT_SECRET="your-fixed-random-value-of-32-or-more-characters" \
   docshare
 ```
 
 `postgresql://` (and `postgres://`) URLs are automatically rewritten to `postgresql+psycopg://` for psycopg 3, with `pool_pre_ping=True`.
+
+---
+
+## Google Cloud Run & GitHub Actions CI/CD
+
+- **GCP Project**: `PersonalProjects` (`personalprojects-yk`, region `asia-south1`)
+- **Cloud Run Service**: `docshare` (`https://docshare-605829200818.asia-south1.run.app`)
+- **CI/CD Workflow**: `.github/workflows/ci-cd.yml`
+  - Pull requests targeting `main` run backend `pytest` and frontend `tsc -b && vite build`.
+  - Pushes to `main` (and manual `workflow_dispatch` runs) run CI, authenticate to Google Cloud via keyless Workload Identity Federation (OIDC), push the Docker image to Artifact Registry, deploy to Cloud Run, and smoke-test `/api/health`.
+
+### Connecting Neon PostgreSQL via Secret Manager
+
+Store your Neon connection string in Secret Manager and attach it to Cloud Run (future GitHub Actions deploys use `--update-secrets` so `DATABASE_URL` is preserved automatically):
+
+```powershell
+# 1. Create secret and add your Neon connection string (no trailing newline)
+gcloud secrets create DOCSHARE_DATABASE_URL --replication-policy=automatic --project=personalprojects-yk
+[System.IO.File]::WriteAllText("$env:TEMP\neon_url.txt", "postgresql://neondb_owner:YOUR_PASSWORD@YOUR_NEON_HOST/neondb?sslmode=require&channel_binding=require")
+gcloud secrets versions add DOCSHARE_DATABASE_URL --data-file="$env:TEMP\neon_url.txt" --project=personalprojects-yk
+Remove-Item "$env:TEMP\neon_url.txt" -Force
+
+# 2. Grant the Cloud Run runtime service account access
+gcloud secrets add-iam-policy-binding DOCSHARE_DATABASE_URL `
+  --member="serviceAccount:docshare-run@personalprojects-yk.iam.gserviceaccount.com" `
+  --role="roles/secretmanager.secretAccessor" `
+  --project=personalprojects-yk
+
+# 3. Attach secret to Cloud Run
+gcloud run services update docshare `
+  --region=asia-south1 `
+  --project=personalprojects-yk `
+  --update-secrets="DATABASE_URL=DOCSHARE_DATABASE_URL:latest"
+```
 
 ---
 
@@ -146,6 +182,14 @@ cd frontend
 npm run build
 ```
 
+Browser tests (Playwright) drive that build through a real FastAPI server and a throwaway database. Run them from a shell where the backend virtual environment is active:
+
+```bash
+cd frontend
+npx playwright install chromium
+npm run build && npm run test:e2e
+```
+
 ---
 
 ## Environment Variables
@@ -153,9 +197,10 @@ npm run build
 | Variable | Default | Description |
 | --- | --- | --- |
 | `DATABASE_URL` | `sqlite:///./docshare.db` | SQLAlchemy database URL. `postgresql://` is automatically rewritten to `postgresql+psycopg://`. |
-| `JWT_SECRET` | `dev-only-insecure-secret-change-me` | HMAC secret for signing session JWTs. Set a strong secret in production. |
+| `APP_ENV` | `development` | The Docker image sets `production`, which makes a strong `JWT_SECRET` mandatory and turns on `Secure` cookies by default. |
+| `JWT_SECRET` | `dev-only-insecure-secret-change-me` | HMAC secret for signing session JWTs. In production the app refuses to start unless this is a value of at least 32 characters. |
 | `JWT_EXPIRE_HOURS` | `24` | Session lifetime in hours. |
-| `COOKIE_SECURE` | `false` | Set `true` in HTTPS production so session and CSRF cookies carry the `Secure` attribute. |
+| `COOKIE_SECURE` | `false`, or `true` in production | Set `true` behind HTTPS so session and CSRF cookies carry the `Secure` attribute. |
 | `DEMO_USER_PASSWORD` | `DemoPass123` | Password hashed for the three seeded demo accounts. |
 | `CORS_ORIGINS` | `http://localhost:5173` | Comma-separated list of allowed CORS origins for local dev. |
 | `STATIC_DIR` | Auto-detects `frontend/dist` | Directory containing built frontend assets served by FastAPI (set to `/app/static` in Docker). |
@@ -195,5 +240,3 @@ DocShare/
         ├── components/        # EditorToolbar, ShareDialog
         └── pages/             # LoginPage (Sign in / Create account), DocumentsPage, EditorPage
 ```
-#   D o c S h a r e  
- 

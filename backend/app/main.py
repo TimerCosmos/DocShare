@@ -1,5 +1,6 @@
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
+import logging
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
@@ -13,8 +14,15 @@ from app.services.notification_hub import NotificationHub
 from app.services.seed_service import ensure_auth_schema_compatibility, seed_initial_data
 
 
+logger = logging.getLogger("uvicorn.error")
+
+
 def create_app(database_url: str | None = None) -> FastAPI:
     settings: Settings = load_settings(database_url_override=database_url)
+    if settings.is_production and settings.database_url.startswith("sqlite"):
+        logger.warning(
+            "DATABASE_URL is not set to Postgres: documents are lost when this container stops."
+        )
     engine = create_db_engine(settings.database_url)
     session_factory = create_session_factory(engine)
     notification_hub = NotificationHub()

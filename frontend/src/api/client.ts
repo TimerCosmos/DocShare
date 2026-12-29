@@ -15,6 +15,7 @@ import type {
 } from '../types/api'
 
 const CSRF_COOKIE_NAME = 'docshare_csrf'
+const KEEPALIVE_MAX_BYTES = 60_000
 const STATE_CHANGING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 
 export class ApiError extends Error {
@@ -172,27 +173,13 @@ export const api = {
   },
 
   updateDocument(id: string, input: DocumentUpdateInput): Promise<DocumentDetail> {
+    const body = JSON.stringify(input)
     return request<DocumentDetail>(`/documents/${encodeURIComponent(id)}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(input),
-    })
-  },
-
-  updateDocumentKeepalive(id: string, input: DocumentUpdateInput): void {
-    const headers: Record<string, string> = { 'Content-Type': 'application/json' }
-    const csrf = getCsrfToken()
-    if (csrf) {
-      headers['X-CSRF-Token'] = csrf
-    }
-    void fetch(`/api/documents/${encodeURIComponent(id)}`, {
-      method: 'PATCH',
-      headers,
-      body: JSON.stringify(input),
-      credentials: 'include',
-      keepalive: true,
-    }).catch(() => {
-      // Best-effort flush on page exit
+      body,
+      // Lets the save finish if the tab closes. Browsers reject keepalive bodies over 64 KB.
+      keepalive: new Blob([body]).size < KEEPALIVE_MAX_BYTES,
     })
   },
 

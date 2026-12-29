@@ -1,3 +1,4 @@
+import asyncio
 import io
 from pathlib import Path
 from typing import Any
@@ -6,9 +7,10 @@ import zipfile
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+import pytest
 from sqlalchemy import func, select
 
-from app.config import normalize_database_url
+from app.config import load_settings, normalize_database_url
 from app.main import create_app
 from app.models import Document, DocumentShare, User
 from app.services.auth_service import CSRF_COOKIE_NAME, SESSION_COOKIE_NAME
@@ -516,11 +518,12 @@ def test_documents_listed_newest_first(login_as: Any) -> None:
     # Updating First makes it newest
     alice.patch(
         f"/api/documents/{first['id']}",
-        json={"title": "First Updated", "version": 1},
+        json={"title": "First Updated", "content_html": "<p>Preview content</p>", "version": 1},
     )
     relisted = alice.get("/api/documents").json()["owned"]
     assert relisted[0]["id"] == first["id"]
     assert relisted[1]["id"] == second["id"]
+    assert "<p>Preview content</p>" in relisted[0]["preview_html"]
 
 
 def test_access_levels_viewer_editor_manager_and_owner_only_delete(login_as: Any) -> None:
@@ -713,3 +716,61 @@ def test_notifications_created_on_share_role_update_and_read_flow(
     # Mark all read -> unread_count drops to 0
     assert carol.post("/api/notifications/read-all").status_code == 204
     assert carol.get("/api/notifications").json()["unread_count"] == 0
+
+
+def test_production_refuses_missing_or_weak_jwt_secret(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.delenv("COOKIE_SECURE", raising=False)
+    monkeypatch.setenv("DATABASE_URL", "sqlite://")
+
+    for weak in ("", "dev-only-insecure-secret-change-me", "too-short"):
+        monkeypatch.setenv("JWT_SECRET", weak)
+        with pytest.raises(RuntimeError, match="JWT_SECRET"):
+            load_settings()
+
+    monkeypatch.setenv("JWT_SECRET", "x" * 32)
+    assert load_settings().cookie_secure is True
+
+
+def test_notification_stream_does_not_hold_a_database_connection(
+    app_instance: FastAPI, login_as: Any
+) -> None:
+    bob = login_as("bob@demo.test")
+    scope_cookie = "; ".join(f"{key}={value}" for key, value in bob.cookies.items())
+
+    async def open_stream_and_count_connections() -> int:
+        started = asyncio.Event()
+        closing = asyncio.Event()
+
+        async def receive() -> dict[str, Any]:
+            await closing.wait()
+            return {"type": "http.disconnect"}
+
+        async def send(message: dict[str, Any]) -> None:
+            if message["type"] == "http.response.body":
+                started.set()
+
+        scope = {
+            "type": "http",
+            "asgi": {"version": "3.0", "spec_version": "2.3"},
+            "http_version": "1.1",
+            "method": "GET",
+            "scheme": "http",
+            "path": "/api/notifications/stream",
+            "raw_path": b"/api/notifications/stream",
+            "query_string": b"",
+            "root_path": "",
+            "headers": [(b"cookie", scope_cookie.encode())],
+            "client": ("test", 1),
+            "server": ("test", 80),
+        }
+        request = asyncio.create_task(app_instance(scope, receive, send))
+        await asyncio.wait_for(started.wait(), timeout=5)
+        in_use = app_instance.state.engine.pool.checkedout()
+        closing.set()
+        await asyncio.wait_for(request, timeout=5)
+        return in_use
+
+    assert asyncio.run(open_stream_and_count_connections()) == 0
