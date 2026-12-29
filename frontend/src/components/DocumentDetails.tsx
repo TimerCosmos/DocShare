@@ -7,10 +7,11 @@ import { RoleBadge } from './RoleBadge'
 const WORDS_PER_MINUTE = 200
 
 const ACCESS_NOTES: Record<DocumentRole, string> = {
-  owner: 'You can edit, share and delete this document.',
-  manager: 'You can edit this document and manage who has access.',
-  editor: 'You can edit this document. Only the owner or a manager can share it.',
-  viewer: 'You can read and export this document. Ask the owner if you need to edit it.',
+  owner: 'You can edit, share and delete this file.',
+  manager: 'You can edit this file and manage who has access.',
+  editor: 'You can edit this file. Only the owner or a manager can share it.',
+  commenter: 'You can comment and suggest changes, but not edit directly.',
+  viewer: 'You can read and export this file. Ask the owner if you need to edit it.',
 }
 
 function Detail({ label, children }: { label: string; children: ReactNode }) {
@@ -46,11 +47,15 @@ export function DocumentDetails({ editor, doc }: { editor: Editor | null; doc: D
         <dl className="mt-1 divide-y divide-sage-200 dark:divide-sage-800">
           <Detail label="Owner">{doc.owner_name}</Detail>
           <Detail label="Created">{formatDateTime(doc.created_at)}</Detail>
-          <Detail label="Words">{words.toLocaleString()}</Detail>
-          <Detail label="Characters">{text.length.toLocaleString()}</Detail>
-          <Detail label="Reading time">
-            {words === 0 ? 'None yet' : `${Math.ceil(words / WORDS_PER_MINUTE)} min`}
-          </Detail>
+          {editor && (
+            <>
+              <Detail label="Words">{words.toLocaleString()}</Detail>
+              <Detail label="Characters">{text.length.toLocaleString()}</Detail>
+              <Detail label="Reading time">
+                {words === 0 ? 'None yet' : `${Math.ceil(words / WORDS_PER_MINUTE)} min`}
+              </Detail>
+            </>
+          )}
         </dl>
       </section>
     </div>

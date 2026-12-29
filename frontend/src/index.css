@@ -200,6 +200,47 @@
   color: var(--color-brand-300);
 }
 
+/* Who commented, drawn over the document. Neither this nor the highlight is part of it. */
+.comment-avatars {
+  display: inline-flex;
+  gap: 0.2rem;
+  margin-left: 0.6rem;
+  vertical-align: middle;
+  user-select: none;
+}
+
+.comment-avatar {
+  display: inline-flex;
+  width: 1.5rem;
+  height: 1.5rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  background-color: var(--color-amber-200);
+  color: var(--color-amber-950);
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  font-size: 0.75rem;
+  font-style: normal;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.comment-avatar:hover {
+  background-color: var(--color-amber-300);
+}
+
+.comment-avatar.is-note {
+  border: 1px dashed var(--color-sage-400);
+  background-color: var(--color-sage-100);
+  color: var(--color-sage-700);
+}
+
+/* Only for the comment being written or read. */
+.comment-highlight {
+  background-color: rgba(250, 190, 40, 0.4);
+}
+
 /* Miniature first-page hover preview typography */
 .doc-preview-page {
   color: var(--color-sage-800);
@@ -319,6 +360,14 @@
 
 /* Printing (and "Save as PDF") always uses dark text on white, whatever the screen theme is. */
 @media print {
+  .comment-highlight {
+    background: none !important;
+  }
+
+  .comment-avatars {
+    display: none;
+  }
+
   @page {
     margin: 18mm;
   }

@@ -7,6 +7,7 @@ const SEARCH_DEBOUNCE_MS = 300
 
 const ROLE_OPTIONS: { value: ShareRole; label: string; hint: string }[] = [
   { value: 'viewer', label: 'Viewer', hint: 'Read-only' },
+  { value: 'commenter', label: 'Commenter', hint: 'Can comment' },
   { value: 'editor', label: 'Editor', hint: 'Can edit' },
   { value: 'manager', label: 'Manager', hint: 'Can edit & share' },
 ]
@@ -363,7 +364,7 @@ export function ShareDialog({
           </div>
 
           <p className="mt-1.5 text-[11px] text-sage-500 dark:text-sage-400">
-            Viewer: read-only · Editor: can edit · Manager: can edit &amp; manage shares (only Owner can delete)
+            Viewer: read-only · Commenter: can comment and suggest · Editor: can edit · Manager: can edit &amp; manage shares (only Owner can delete)
           </p>
 
           {formError && (

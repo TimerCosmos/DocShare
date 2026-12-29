@@ -2,12 +2,15 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import type { Autosave } from '../hooks/useAutosave'
+import { canComment, canEdit } from '../lib/roles'
 import type { DocumentDetail, DocumentKind } from '../types/api'
 import { AppHeader } from './AppHeader'
 import { primaryButton, secondaryButton } from './buttonStyles'
+import type { Annotations } from './CommentsTab'
 import { DeleteDocumentDialog } from './DeleteDocumentDialog'
 import { SaveStatusIndicator } from './SaveStatusIndicator'
 import { ShareDialog } from './ShareDialog'
+import { PanelButton, SidePanel } from './SidePanel'
 import { UnsavedChangesGuard } from './UnsavedChangesGuard'
 
 interface EditorShellProps {
@@ -16,6 +19,9 @@ interface EditorShellProps {
   /** The user's current text, offered when someone else's save wins. */
   getPlainText: () => string
   renderExport: (title: string) => ReactNode
+  annotations: Annotations
+  /** Shown in the Details tab of the side panel. */
+  details: ReactNode
   onReloadRequested: () => Promise<void>
   children: ReactNode
 }
@@ -30,16 +36,19 @@ export function EditorShell({
   autosave,
   getPlainText,
   renderExport,
+  annotations,
+  details,
   onReloadRequested,
   children,
 }: EditorShellProps) {
   const navigate = useNavigate()
+  const { panel } = annotations
   const { user } = useAuth()
 
   const role = doc.current_user_role
   const isOwner = role === 'owner'
   const canManageShares = isOwner || role === 'manager'
-  const canEdit = role !== 'viewer'
+  const mayEdit = canEdit(role)
 
   const [title, setTitle] = useState(doc.title)
   const [isEditingTitle, setIsEditingTitle] = useState(false)
@@ -131,7 +140,7 @@ export function EditorShell({
         >
           ← Home
         </Link>
-        {canEdit && isEditingTitle ? (
+        {mayEdit && isEditingTitle ? (
           <input
             ref={titleInputRef}
             type="text"
@@ -148,7 +157,7 @@ export function EditorShell({
             }}
             className="w-full max-w-xl rounded-md border border-brand-500 bg-white px-2 py-1 text-base font-semibold text-sage-900 focus:outline-none focus:ring-2 focus:ring-brand-500/30 dark:bg-sage-800 dark:text-sage-50"
           />
-        ) : canEdit ? (
+        ) : mayEdit ? (
           <button
             type="button"
             onClick={() => setIsEditingTitle(true)}
@@ -162,7 +171,7 @@ export function EditorShell({
             {title}
           </span>
         )}
-        {canEdit && (
+        {mayEdit && (
           <SaveStatusIndicator
             status={autosave.status}
             errorDetail={autosave.errorDetail}
@@ -209,13 +218,28 @@ export function EditorShell({
         </div>
       )}
 
-      {!canEdit && (
+      {!mayEdit && (
         <p className="shrink-0 border-b border-sage-200 bg-sage-50 px-4 py-2 text-center text-sm text-sage-600 print:hidden dark:border-sage-800 dark:bg-sage-900 dark:text-sage-400">
-          View only. Ask {doc.owner_name} if you need to edit this {doc.kind}.
+          {canComment(role)
+            ? 'You can comment and suggest changes here, but not edit directly.'
+            : `View only. Ask ${doc.owner_name} if you need to edit this ${doc.kind}.`}
         </p>
       )}
 
-      {children}
+      <div className="relative flex min-h-0 flex-1 print:block">
+        <div className="flex min-w-0 flex-1 flex-col print:block">{children}</div>
+        {panel.isOpen ? (
+          <SidePanel
+            doc={doc}
+            autosave={autosave}
+            annotations={annotations}
+            details={details}
+            onReloadRequested={onReloadRequested}
+          />
+        ) : (
+          <PanelButton count={annotations.comments.open.length} onClick={() => panel.open('comment')} />
+        )}
+      </div>
 
       <UnsavedChangesGuard autosave={autosave} />
 

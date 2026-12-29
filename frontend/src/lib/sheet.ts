@@ -20,6 +20,11 @@ export function cellName({ row, column }: CellPosition): string {
   return `${columnName(column)}${row + 1}`
 }
 
+export function cellPosition(name: string | null): CellPosition | null {
+  const match = /^([A-Z])(\d{1,3})$/.exec(name ?? '')
+  return match ? { row: Number(match[2]) - 1, column: match[1].charCodeAt(0) - 65 } : null
+}
+
 /** Writes a block of values from the given cell, dropping anything past the edge of the grid. */
 export function writeCells(sheet: SheetData, start: CellPosition, values: string[][]): SheetData {
   const cells = { ...sheet.cells }

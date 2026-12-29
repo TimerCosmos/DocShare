@@ -1,4 +1,4 @@
-from typing import Literal
+from typing import Literal, get_args
 from uuid import UUID
 
 from fastapi import HTTPException
@@ -6,24 +6,32 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session, joinedload
 
 from app.models import Document, DocumentShare, User, utc_now
-from app.schemas import DocumentKind, DocumentRole, SheetData
+from app.schemas import DocumentKind, DocumentRole, ShareRole, SheetData
 from app.services.sanitization import normalize_title, sanitize_html
+from app.services.snapshot_service import record_version
 
-RequiredPermission = Literal["read", "edit", "manage_shares", "delete"]
+RequiredPermission = Literal["read", "comment", "edit", "manage_shares", "delete"]
 
 _ROLE_PERMISSIONS: dict[DocumentRole, frozenset[RequiredPermission]] = {
-    "owner": frozenset({"read", "edit", "manage_shares", "delete"}),
-    "manager": frozenset({"read", "edit", "manage_shares"}),
-    "editor": frozenset({"read", "edit"}),
+    "owner": frozenset({"read", "comment", "edit", "manage_shares", "delete"}),
+    "manager": frozenset({"read", "comment", "edit", "manage_shares"}),
+    "editor": frozenset({"read", "comment", "edit"}),
+    "commenter": frozenset({"read", "comment"}),
     "viewer": frozenset({"read"}),
 }
 
 _FORBIDDEN_MESSAGES: dict[RequiredPermission, str] = {
     "read": "You do not have permission to view this document.",
-    "edit": "You only have view access to this document.",
+    "comment": "You need comment access to do that.",
+    "edit": "You need edit access to change this document.",
     "manage_shares": "Only the document owner or a manager can manage sharing.",
     "delete": "Only the document owner can delete this document.",
 }
+
+
+def as_share_role(value: str) -> ShareRole:
+    """Read a stored role. An unknown value gets the least access."""
+    return value if value in get_args(ShareRole) else "viewer"
 
 
 def get_accessible_document_with_role(
@@ -54,7 +62,7 @@ def get_accessible_document_with_role(
         )
         if share is None:
             raise HTTPException(status_code=404, detail="Document not found.")
-        role = share.role if share.role in ("viewer", "editor", "manager") else "viewer"
+        role = as_share_role(share.role)
 
     if permission not in _ROLE_PERMISSIONS[role]:
         raise HTTPException(status_code=403, detail=_FORBIDDEN_MESSAGES[permission])
@@ -102,8 +110,7 @@ def list_documents(
 
     owned: list[tuple[Document, DocumentRole]] = [(doc, "owner") for doc in owned_docs]
     shared: list[tuple[Document, DocumentRole]] = [
-        (doc, role if role in ("viewer", "editor", "manager") else "viewer")
-        for doc, role in shared_rows
+        (doc, as_share_role(role)) for doc, role in shared_rows
     ]
     return owned, shared
 
@@ -166,6 +173,7 @@ def update_document(
     sheet_data: SheetData | None = None,
     title_provided: bool = False,
     content_provided: bool = False,
+    always_new_version: bool = False,
 ) -> tuple[Document, DocumentRole]:
     document, role = get_accessible_document_with_role(
         db,
@@ -175,9 +183,10 @@ def update_document(
     )
     _check_content_matches_kind(document.kind, content_html=content_html, sheet_data=sheet_data)
 
+    now = utc_now()
     values: dict[str, object] = {
         "version": Document.version + 1,
-        "updated_at": utc_now(),
+        "updated_at": now,
     }
     if title_provided:
         values["title"] = normalize_title(title, document.kind)
@@ -200,6 +209,14 @@ def update_document(
             detail="This document changed elsewhere.",
         )
 
+    record_version(
+        db,
+        document,
+        author=user,
+        now=now,
+        changes=values,
+        always_new=always_new_version,
+    )
     db.commit()
     db.expire_all()
 

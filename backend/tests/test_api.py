@@ -184,8 +184,8 @@ def test_seed_is_idempotent_across_restarts(tmp_path: Path) -> None:
         try:
             assert alice.login("alice@demo.test", DEMO_PASSWORD).status_code == 200
             assert bob.login("bob@demo.test", DEMO_PASSWORD).status_code == 200
-            assert len(alice.get("/api/documents").json()["owned"]) == 1
-            assert len(bob.get("/api/documents").json()["shared"]) == 1
+            assert len(alice.get("/api/documents").json()["owned"]) == 3
+            assert len(bob.get("/api/documents").json()["shared"]) == 3
         finally:
             alice.close()
             bob.close()
@@ -502,7 +502,7 @@ def test_title_normalization_and_share_validation_and_cascade_delete(
         )
         assert remaining_shares == 0
         assert db.scalar(select(func.count(User.id))) == 3
-        assert db.scalar(select(func.count(Document.id))) == 1
+        assert db.get(Document, UUID(untitled["id"])) is None
 
 
 def test_documents_listed_newest_first(login_as: Any) -> None:
@@ -678,7 +678,8 @@ def test_notifications_created_on_share_role_update_and_read_flow(
         assert share_resp.status_code == 201
 
         async def _pull() -> dict[str, Any]:
-            return await asyncio.wait_for(subscriber.queue.get(), timeout=2.0)
+            _, payload = await asyncio.wait_for(subscriber.queue.get(), timeout=2.0)
+            return payload
 
         received_live.append(loop.run_until_complete(_pull()))
     finally:
@@ -889,3 +890,156 @@ def test_uploaded_fonts_follow_document_access(login_as: Any) -> None:
     too_big = {"file": ("big.woff2", b"wOF2" + b"0" * (2 * 1024 * 1024), "font/woff2")}
     assert alice.post(url, files=too_big).status_code == 413
     assert alice.delete(f"/api/documents/{doc_id}").status_code == 204
+
+
+def _shared_document(owner: Any, email: str, role: str) -> str:
+    doc_id = owner.post(
+        "/api/documents", json={"title": "Plan", "content_html": "<p>We need fifty teams.</p>"}
+    ).json()["id"]
+    owner.post(f"/api/documents/{doc_id}/shares", json={"email": email, "role": role})
+    return doc_id
+
+
+def test_commenter_can_comment_and_suggest_but_not_edit(login_as: Any) -> None:
+    alice = login_as("alice@demo.test")
+    bob = login_as("bob@demo.test")
+    carol = login_as("carol@demo.test")
+    doc_id = _shared_document(alice, "bob@demo.test", "commenter")
+    url = f"/api/documents/{doc_id}/comments"
+
+    edit = {"content_html": "<p>x</p>", "version": 1}
+    assert bob.patch(f"/api/documents/{doc_id}", json=edit).status_code == 403
+    assert carol.get(url).status_code == 404
+    assert carol.post(url, json={"body": "hi"}).status_code == 404
+
+    comment = bob.post(url, json={"body": "Sure?", "quote": "fifty teams", "anchor": "9"})
+    assert comment.status_code == 201
+    suggestion = bob.post(
+        url, json={"kind": "suggestion", "quote": "fifty", "replacement": "twenty"}
+    ).json()
+    notes = alice.get("/api/notifications").json()["items"]
+    assert [item["message"] for item in notes] == [
+        'Bob suggested a change to "Plan".',
+        'Bob commented on "Plan".',
+    ]
+
+    # Only someone who can edit decides on a suggestion, and only once.
+    suggestion_url = f"{url}/{suggestion['id']}"
+    assert bob.patch(suggestion_url, json={"status": "accepted"}).status_code == 403
+    assert alice.patch(suggestion_url, json={"status": "resolved"}).status_code == 400
+    accepted = alice.patch(suggestion_url, json={"status": "accepted"}).json()
+    assert (accepted["status"], accepted["closed_by_name"]) == ("accepted", "Alice")
+    assert alice.patch(suggestion_url, json={"status": "rejected"}).status_code == 409
+
+    reply = alice.post(url, json={"body": "Yes", "parent_id": comment.json()["id"]})
+    assert reply.status_code == 201
+    assert "replied" in bob.get("/api/notifications").json()["items"][0]["message"]
+    assert bob.delete(f"{url}/{reply.json()['id']}").status_code == 403
+    assert alice.delete(f"{url}/{comment.json()['id']}").status_code == 204
+    assert [item["id"] for item in bob.get(url).json()] == [suggestion["id"]]
+
+
+def test_viewer_can_only_write_private_notes(login_as: Any) -> None:
+    alice = login_as("alice@demo.test")
+    bob = login_as("bob@demo.test")
+    doc_id = _shared_document(alice, "bob@demo.test", "viewer")
+    url = f"/api/documents/{doc_id}/comments"
+
+    assert bob.post(url, json={"body": "hi"}).status_code == 403
+    note = bob.post(url, json={"kind": "note", "body": "Ask about budget"}).json()
+    assert [item["body"] for item in bob.get(url).json()] == ["Ask about budget"]
+    assert alice.get(url).json() == []
+    assert alice.delete(f"{url}/{note['id']}").status_code == 404
+    assert alice.get("/api/notifications").json()["items"] == []
+
+
+def test_version_history_merges_autosaves_and_restores(login_as: Any) -> None:
+    alice = login_as("alice@demo.test")
+    bob = login_as("bob@demo.test")
+    carol = login_as("carol@demo.test")
+    doc_id = _shared_document(alice, "bob@demo.test", "editor")
+    alice.post(f"/api/documents/{doc_id}/shares", json={"email": "carol@demo.test"})
+    url = f"/api/documents/{doc_id}"
+
+    for version, person, content in ((1, alice, "a1"), (2, alice, "a2"), (3, bob, "b1")):
+        saved = person.patch(url, json={"content_html": f"<p>{content}</p>", "version": version})
+        assert saved.status_code == 200
+
+    versions = carol.get(f"{url}/versions").json()
+    assert [item["author_name"] for item in versions] == ["Bob", "Alice", "Alice"]
+    contents = [
+        carol.get(f"{url}/versions/{item['id']}").json()["content_html"] for item in versions
+    ]
+    assert contents == ["<p>b1</p>", "<p>a2</p>", "<p>We need fifty teams.</p>"]
+
+    restore_url = f"{url}/versions/{versions[1]['id']}/restore"
+    assert carol.post(restore_url, json={"version": 4}).status_code == 403
+    assert bob.post(restore_url, json={"version": 3}).status_code == 409
+    assert bob.post(restore_url, json={"version": 4}).json() == {"version": 5}
+    assert alice.get(url).json()["content_html"] == "<p>a2</p>"
+    assert len(alice.get(f"{url}/versions").json()) == 4
+
+
+def test_sheet_versions_restore_cells(login_as: Any) -> None:
+    alice = login_as("alice@demo.test")
+    url = f"/api/documents/{alice.post('/api/documents', json={'kind': 'sheet'}).json()['id']}"
+    sheet = {"rows": 50, "cells": {"A1": "1"}}
+    alice.patch(url, json={"sheet_data": sheet, "version": 1})
+    oldest = alice.get(f"{url}/versions").json()[-1]
+    alice.post(f"{url}/versions/{oldest['id']}/restore", json={"version": 2})
+    assert alice.get(url).json()["sheet_data"]["cells"] == {}
+
+
+def test_comments_are_announced_to_everyone_but_notes_are_not(
+    app_instance: FastAPI, login_as: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    alice = login_as("alice@demo.test")
+    bob = login_as("bob@demo.test")
+    doc_id = _shared_document(alice, "bob@demo.test", "viewer")
+    announced: list[int] = []
+
+    def record(user_id: int, payload: dict[str, Any], event: str = "notification") -> None:
+        if event == "comments_changed":
+            assert payload == {"document_id": doc_id}
+            announced.append(user_id)
+
+    monkeypatch.setattr(app_instance.state.notification_hub, "publish", record)
+    url = f"/api/documents/{doc_id}/comments"
+    alice.post(url, json={"body": "For all"})
+    assert sorted(announced) == [1, 2]
+
+    announced.clear()
+    bob.post(url, json={"kind": "note", "body": "For me"})
+    assert announced == [2]
+    assert [item["body"] for item in bob.get(url).json()] == ["For all", "For me"]
+
+
+def test_demo_accounts_cover_every_access_level(login_as: Any) -> None:
+    alice = login_as("alice@demo.test")
+    bob = login_as("bob@demo.test")
+    carol = login_as("carol@demo.test")
+
+    def roles(person: Any) -> dict[str, str]:
+        files = person.get("/api/documents").json()
+        return {
+            item["title"]: item["current_user_role"] for item in files["owned"] + files["shared"]
+        }
+
+    assert roles(bob)["Launch plan"] == "commenter"
+    assert roles(bob)["Team budget"] == "editor"
+    assert roles(carol)["Launch plan"] == "viewer"
+    assert roles(alice)["Writing guide"] == "manager"
+
+    launch = next(
+        item for item in alice.get("/api/documents").json()["owned"] if item["title"] == "Launch plan"
+    )
+    url = f"/api/documents/{launch['id']}"
+    content = alice.get(url).json()["content_html"]
+    comments = alice.get(f"{url}/comments").json()
+    assert {item["kind"] for item in comments} == {"comment", "suggestion", "note"}
+    # Each quote must be in the text, or its comment would have no place to appear.
+    assert all(item["quote"] in content for item in comments)
+    assert len(alice.get(f"{url}/versions").json()) == 2
+    # The samples behave like any other file.
+    saved = alice.patch(url, json={"content_html": "<p>New</p>", "version": launch["version"]})
+    assert saved.status_code == 200

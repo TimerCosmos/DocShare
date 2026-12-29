@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { formatDateTime } from '../lib/formatDate'
+import { canEdit } from '../lib/roles'
 import type { DocumentSummary } from '../types/api'
 import { KindIcon } from './KindIcon'
 import { Menu, MenuItem } from './Menu'
@@ -21,7 +22,6 @@ export function DocumentCard({ doc, onRename, onShare, onDelete }: DocumentCardP
   const role = doc.current_user_role
   const isOwner = role === 'owner'
   const canManageShares = isOwner || role === 'manager'
-  const canEdit = role !== 'viewer'
 
   return (
     <li className="relative flex flex-col rounded-xl border border-sage-200 bg-white hover:border-brand-400 focus-within:border-brand-500 dark:border-sage-800 dark:bg-sage-900 dark:hover:border-brand-500">
@@ -64,7 +64,7 @@ export function DocumentCard({ doc, onRename, onShare, onDelete }: DocumentCardP
           </div>
         </div>
 
-        {canEdit && (
+        {canEdit(role) && (
           <div className="relative z-10 has-[[role=menu]]:z-30">
             <Menu
               label={`Actions for ${doc.title}`}

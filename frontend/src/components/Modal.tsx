@@ -2,11 +2,12 @@ import { useEffect, useId, type ReactNode } from 'react'
 
 interface ModalProps {
   title: string
+  wide?: boolean
   onClose: () => void
   children: ReactNode
 }
 
-export function Modal({ title, onClose, children }: ModalProps) {
+export function Modal({ title, wide = false, onClose, children }: ModalProps) {
   const titleId = useId()
 
   useEffect(() => {
@@ -27,7 +28,7 @@ export function Modal({ title, onClose, children }: ModalProps) {
     >
       <div
         onClick={(event) => event.stopPropagation()}
-        className="w-full max-w-sm rounded-xl border border-sage-200 bg-white p-6 shadow-xl dark:border-sage-700 dark:bg-sage-900"
+        className={`w-full ${wide ? 'max-w-3xl' : 'max-w-sm'} rounded-xl border border-sage-200 bg-white p-6 shadow-xl dark:border-sage-700 dark:bg-sage-900`}
       >
         <h2 id={titleId} className="text-base font-semibold text-sage-900 dark:text-sage-50">
           {title}

@@ -30,6 +30,8 @@ export interface Autosave {
   /** Saves now. Resolves to true once nothing is left to save. */
   flush: () => Promise<boolean>
   hasUnsavedChanges: () => boolean
+  /** The version number the server last returned. */
+  currentVersion: () => number
   /** Drops pending changes, for a deleted document or a confirmed exit. */
   discard: () => void
 }
@@ -127,6 +129,8 @@ export function useAutosave({
     draftRef.current = { ...draftRef.current, ...change }
   }, [])
 
+  const currentVersion = useCallback(() => versionRef.current, [])
+
   const discard = useCallback(() => {
     clearTimer()
     stoppedRef.current = true
@@ -147,5 +151,5 @@ export function useAutosave({
 
   useEffect(() => clearTimer, [clearTimer])
 
-  return { status, errorDetail, update, setBaseline, flush, hasUnsavedChanges, discard }
+  return { status, errorDetail, update, setBaseline, flush, hasUnsavedChanges, currentVersion, discard }
 }

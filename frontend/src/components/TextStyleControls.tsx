@@ -2,6 +2,7 @@ import { useEditorState, type Editor } from '@tiptap/react'
 import { useRef, type ChangeEvent } from 'react'
 import type { DocumentFonts } from '../hooks/useDocumentFonts'
 import { BULLET_STYLES, NUMBER_STYLES } from '../lib/listStyle'
+import { separateSelectedLines } from '../lib/lines'
 import { Menu, MenuItem } from './Menu'
 
 const FONTS = [
@@ -276,6 +277,7 @@ export function ListStyleMenu({ editor }: { editor: Editor }) {
   function apply(list: 'bulletList' | 'orderedList', listStyle: string | null) {
     const chain = editor.chain().focus()
     if (activeList !== list) {
+      chain.command(separateSelectedLines)
       if (list === 'bulletList') chain.toggleBulletList()
       else chain.toggleOrderedList()
     }

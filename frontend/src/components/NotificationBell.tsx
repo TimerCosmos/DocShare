@@ -131,7 +131,7 @@ export function NotificationBell() {
                   No notifications yet
                 </p>
                 <p className="mt-1 text-xs text-sage-500 dark:text-sage-400">
-                  You&apos;ll see a live alert here whenever someone shares a document with you.
+                  You&apos;ll see a live alert here whenever someone shares a document with you or comments on yours.
                 </p>
               </div>
             ) : (
@@ -220,7 +220,7 @@ export function NotificationToast() {
         </span>
         <div className="min-w-0 flex-1">
           <div className="text-xs font-semibold text-sage-900 dark:text-sage-100">
-            New share notification
+            {toast.type === 'comment_added' ? 'New comment' : 'New share notification'}
           </div>
           <p className="mt-0.5 text-xs leading-relaxed text-sage-600 dark:text-sage-300">
             {toast.message}

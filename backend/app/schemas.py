@@ -12,9 +12,11 @@ from app.sheet_limits import (
     MAX_SHEET_ROWS,
 )
 
-ShareRole = Literal["viewer", "editor", "manager"]
-DocumentRole = Literal["owner", "manager", "editor", "viewer"]
+ShareRole = Literal["viewer", "commenter", "editor", "manager"]
+DocumentRole = Literal["owner", "manager", "editor", "commenter", "viewer"]
 DocumentKind = Literal["document", "sheet"]
+CommentKind = Literal["comment", "suggestion", "note"]
+CommentStatus = Literal["open", "resolved", "accepted", "rejected"]
 
 
 class SheetData(BaseModel):
@@ -117,6 +119,55 @@ class ShareOut(BaseModel):
     email: str
     name: str
     role: ShareRole
+
+
+class CommentCreateRequest(BaseModel):
+    kind: CommentKind = "comment"
+    body: str = Field(default="", max_length=2_000)
+    parent_id: UUID | None = None
+    # The selected text and where it was: a position in a document, a cell name in a sheet.
+    quote: str = Field(default="", max_length=2_000)
+    anchor: str | None = Field(default=None, max_length=20)
+    replacement: str | None = Field(default=None, max_length=2_000)
+
+
+class CommentUpdateRequest(BaseModel):
+    status: CommentStatus
+
+
+class CommentOut(BaseModel):
+    id: UUID
+    parent_id: UUID | None
+    author_id: int
+    author_name: str
+    kind: CommentKind
+    status: CommentStatus
+    body: str
+    quote: str
+    anchor: str | None
+    replacement: str | None
+    closed_by_name: str | None
+    created_at: datetime
+
+
+class VersionOut(BaseModel):
+    id: UUID
+    title: str
+    author_name: str
+    updated_at: datetime
+
+
+class VersionDetailOut(VersionOut):
+    content_html: str
+    sheet_data: SheetData | None
+
+
+class RestoreRequest(BaseModel):
+    version: int = Field(ge=1)
+
+
+class RestoreResponse(BaseModel):
+    version: int
 
 
 class FontOut(BaseModel):

@@ -18,6 +18,8 @@ interface NotificationContextValue {
   loading: boolean
   toast: NotificationItem | null
   latestEventId: string | null
+  /** Changes whenever comments change on a document that the user can open. */
+  latestCommentEvent: { documentId: string } | null
   dismissToast: () => void
   markRead: (id: string) => Promise<void>
   markAllRead: () => Promise<void>
@@ -33,6 +35,8 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(false)
   const [toast, setToast] = useState<NotificationItem | null>(null)
   const [latestEventId, setLatestEventId] = useState<string | null>(null)
+
+  const [latestCommentEvent, setLatestCommentEvent] = useState<{ documentId: string } | null>(null)
 
   const toastTimerRef = useRef<number | null>(null)
 
@@ -100,7 +104,17 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
       }
     }
 
+    const handleCommentsEvent = (event: MessageEvent<string>) => {
+      try {
+        const { document_id } = JSON.parse(event.data) as { document_id: string }
+        setLatestCommentEvent({ documentId: document_id })
+      } catch {
+        // Ignore malformed payloads
+      }
+    }
+
     source.addEventListener('notification', handleNotificationEvent as EventListener)
+    source.addEventListener('comments_changed', handleCommentsEvent as EventListener)
 
     return () => {
       source.removeEventListener('notification', handleNotificationEvent as EventListener)
@@ -147,12 +161,13 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
       loading,
       toast,
       latestEventId,
+      latestCommentEvent,
       dismissToast,
       markRead,
       markAllRead,
       refresh,
     }),
-    [items, unreadCount, loading, toast, latestEventId, dismissToast, markRead, markAllRead, refresh],
+    [items, unreadCount, loading, toast, latestEventId, latestCommentEvent, dismissToast, markRead, markAllRead, refresh],
   )
 
   return <NotificationContext.Provider value={value}>{children}</NotificationContext.Provider>

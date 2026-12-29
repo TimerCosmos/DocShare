@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session
 
 from app.config import Settings
 from app.models import Document, DocumentShare, User, utc_now
+from app.services.demo_data import add_demo_files
 from app.services.password_service import hash_password
 from app.services.sanitization import sanitize_html
 
@@ -78,10 +79,10 @@ def seed_initial_data(db: Session, settings: Settings) -> None:
             db.flush()
         users_by_email[email] = existing
 
+    alice = users_by_email["alice@demo.test"]
+    bob = users_by_email["bob@demo.test"]
     doc_count = db.scalar(select(func.count(Document.id))) or 0
     if doc_count == 0:
-        alice = users_by_email["alice@demo.test"]
-        bob = users_by_email["bob@demo.test"]
         welcome_doc = Document(
             owner_id=alice.id,
             title=WELCOME_TITLE,
@@ -98,4 +99,5 @@ def seed_initial_data(db: Session, settings: Settings) -> None:
         )
         db.add(share)
 
+    add_demo_files(db, alice=alice, bob=bob, carol=users_by_email["carol@demo.test"])
     db.commit()
