@@ -14,6 +14,7 @@ A lightweight collaborative document editor inspired by Google Docs, built with 
 - **Autosave & conflict safety**: Single-flight autosave 1 second after typing stops, leave-page flush + tab-close warning, a prompt before leaving when a save fails, atomic SQL version checks (`409 Conflict` stops saving and offers **Reload** and **Copy my version**).
 - **Sharing & access control**: Single shared access helper across all document endpoints (`404` for no access, `403` for non-owner share/delete actions), viewer, commenter, editor, and manager roles, and live share notifications.
 - **Comments, suggestions and notes**: Select text or a cell to comment, propose a replacement, or keep a note only you can see. Everyone with access sees comments live; the author's picture sits at the end of the commented paragraph. Editors accept or reject suggestions. The pictures are drawn over the text and never saved into it.
+- **Live presence**: See who has a file open and where they are working. Their saved changes appear without a reload while you have nothing unsaved.
 - **Version history**: One version per person per 10 minutes of editing (the last 50 are kept). Compare any two versions, or restore one. A restore is itself a new version, so it can be undone.
 - **File import**: Import `.txt`, `.md`, `.docx`, and `.csv` files up to 2 MB, sanitized through `nh3` on every save and import. Images inside `.docx` files are not imported.
 
@@ -45,6 +46,9 @@ See `SUBMISSION.md` for a five-minute tour and `ARCHITECTURE.md` for the design 
 - **Password storage**: Unique 16-byte random salt + memory-hard `hashlib.scrypt` (`n=16384, r=8, p=1`), verified in constant time with `hmac.compare_digest`. Unknown login emails still execute a dummy `scrypt` verification and return the same generic `401 Invalid email or password.` response to prevent timing and account-enumeration leaks.
 - **Password strength**: New accounts require 8–128 characters including at least one uppercase letter, one lowercase letter, and one digit.
 - **Session cookies & revocation**: Sessions are stored in `user_sessions` and referenced by a signed JWT (`jti`) inside an `HttpOnly`, `SameSite=Lax` cookie (`docshare_session`). Nothing is stored in `localStorage`. Clicking **Sign out** calls `POST /api/logout`, marks the session revoked in the database, and clears auth cookies so replaying a captured cookie returns `401`.
+- **Password guessing**: After 10 failed sign-ins in 15 minutes from one address for one email, further attempts get `429`. Nobody else is locked out.
+- **Browser protections**: Every response carries a content policy that blocks inline scripts, and headers against framing and type guessing. The API explorer (`/docs`) is off in production.
+- **Uploads**: Limited by type, size and unpacked size. HTML is cleaned on the server with an allow-list.
 - **CSRF protection**: Every authenticated `POST`, `PUT`, `PATCH`, and `DELETE` request (including `/api/logout`) requires an `X-CSRF-Token` header matching both the `docshare_csrf` cookie and the server-side `user_sessions.csrf_token` value.
 
 ---

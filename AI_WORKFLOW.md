@@ -3,7 +3,7 @@
 ## Tools
 
 - **Gemini** built the first version from a detailed prompt: the FastAPI backend, login, sharing roles, notifications, the first screens and the Cloud Run pipeline.
-- **Claude** reviewed that code, fixed the problems it found, and built the redesign, sheets, text formatting, comments, suggestions, private notes and version history.
+- **Claude** reviewed that code, fixed the problems it found, and built the redesign, sheets, text formatting, comments, suggestions, private notes, version history and live presence.
 
 I set the scope, chose the features, tested each build in the browser, set up Neon and Google Cloud, and decided what to change.
 
@@ -24,6 +24,7 @@ I set the scope, chose the features, tested each build in the browser, set up Ne
 | Up to three Cloud Run instances | Live notifications only work within one instance | Limited to one |
 | First version of Suggest | The button stayed disabled with no explanation, which I found while testing | Clear labels, and a message that says what to do |
 | Highlighting and underlining all commented text | Too noisy to read | Only the author's picture is shown, with the comment on hover |
+| Security basics | No limit on login attempts, no browser security headers, a container running as root, and no guard against a small file that unpacks to gigabytes | Found in a security review and fixed |
 | Headings and lists | They changed every line of a paragraph made with Shift+Enter | They now apply only to the selected lines |
 
 ## How the result was checked
