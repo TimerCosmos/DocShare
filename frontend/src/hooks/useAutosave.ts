@@ -2,7 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, ApiError } from '../api/client'
 import type { DocumentKind, SheetData } from '../types/api'
 
+/** Saves this long after typing pauses... */
 const AUTOSAVE_DELAY_MS = 1000
+/** ...or this often without a pause while someone else is watching, so they can follow along. */
+const SHARED_SAVE_INTERVAL_MS = 1500
 
 export type SaveStatus = 'saved' | 'dirty' | 'saving' | 'error' | 'conflict'
 
@@ -34,6 +37,8 @@ export interface Autosave {
   hasUnsavedChanges: () => boolean
   /** The version number the server last returned. */
   currentVersion: () => number
+  /** Saves more often while someone else has the file open. */
+  setShared: (isShared: boolean) => void
   /** Drops pending changes, for a deleted document or a confirmed exit. */
   discard: () => void
 }
@@ -62,6 +67,11 @@ export function useAutosave({
   const activeSaveRef = useRef<Promise<boolean> | null>(null)
   const stoppedRef = useRef(!enabled)
   const timerRef = useRef<number | null>(null)
+  const isSharedRef = useRef(false)
+  const firstUnsavedAtRef = useRef<number | null>(null)
+  /** True once someone waits for everything to be saved, such as when leaving the page. */
+  const isUrgentRef = useRef(false)
+  const endPauseRef = useRef<(() => void) | null>(null)
 
   const clearTimer = useCallback(() => {
     if (timerRef.current !== null) window.clearTimeout(timerRef.current)
@@ -88,6 +98,13 @@ export function useAutosave({
         })
         versionRef.current = saved.version
         savedRef.current = draft
+        // Newer edits have their own timer. Wait for it, unless someone needs the save now.
+        if (!isUrgentRef.current && timerRef.current !== null) {
+          await new Promise<void>((resolve) => {
+            endPauseRef.current = resolve
+          })
+          endPauseRef.current = null
+        }
       } catch (err: unknown) {
         if (err instanceof ApiError && err.status === 409) {
           stoppedRef.current = true
@@ -104,15 +121,23 @@ export function useAutosave({
     return clean
   }, [documentId, kind])
 
-  const flush = useCallback((): Promise<boolean> => {
+  const save = useCallback((): Promise<boolean> => {
     clearTimer()
+    firstUnsavedAtRef.current = null
+    endPauseRef.current?.()
     if (!activeSaveRef.current) {
       activeSaveRef.current = saveUntilClean().finally(() => {
         activeSaveRef.current = null
+        isUrgentRef.current = false
       })
     }
     return activeSaveRef.current
   }, [clearTimer, saveUntilClean])
+
+  const flush = useCallback((): Promise<boolean> => {
+    isUrgentRef.current = true
+    return save()
+  }, [save])
 
   const update = useCallback(
     (change: Partial<Draft>) => {
@@ -121,9 +146,14 @@ export function useAutosave({
       if (stoppedRef.current) return
       if (!activeSaveRef.current) setStatus('dirty')
       clearTimer()
-      timerRef.current = window.setTimeout(() => void flush(), AUTOSAVE_DELAY_MS)
+      firstUnsavedAtRef.current ??= Date.now()
+      const timeLeft = firstUnsavedAtRef.current + SHARED_SAVE_INTERVAL_MS - Date.now()
+      const delay = isSharedRef.current
+        ? Math.max(0, Math.min(AUTOSAVE_DELAY_MS, timeLeft))
+        : AUTOSAVE_DELAY_MS
+      timerRef.current = window.setTimeout(() => void save(), delay)
     },
-    [clearTimer, enabled, flush],
+    [clearTimer, enabled, save],
   )
 
   const setBaseline = useCallback((change: Partial<Draft>) => {
@@ -139,8 +169,13 @@ export function useAutosave({
 
   const currentVersion = useCallback(() => versionRef.current, [])
 
+  const setShared = useCallback((isShared: boolean) => {
+    isSharedRef.current = isShared
+  }, [])
+
   const discard = useCallback(() => {
     clearTimer()
+    endPauseRef.current?.()
     stoppedRef.current = true
     draftRef.current = savedRef.current
   }, [clearTimer])
@@ -168,6 +203,7 @@ export function useAutosave({
     flush,
     hasUnsavedChanges,
     currentVersion,
+    setShared,
     discard,
   }
 }

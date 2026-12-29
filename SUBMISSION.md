@@ -4,6 +4,10 @@
 
 **Source:** https://github.com/TimerCosmos/DocShare
 
+**Walkthrough video:** the link is in `VIDEO_URL.txt`
+
+**Google Drive:** this folder holds everything listed below. The source code is in `DocShare-source.zip`.
+
 ## Demo accounts
 
 All three use the password `DemoPass123`. On the sign-in page, click a name to fill in the form.
@@ -23,7 +27,7 @@ Use Alice in a normal window and Bob in a private one.
 1. As Alice, open **Launch plan**. Rest the pointer on Bob's picture to read his comment, then click it to open the thread.
 2. Accept Bob's suggestion. The text changes and keeps its formatting.
 3. Open **History** in the side panel and click the newest version to see what changed. Restore an older one.
-4. Open **Writing guide** in both windows and type as Bob. Alice sees his name where he is typing, and his text about a second after he pauses.
+4. Open **Writing guide** in both windows and type as Bob. Alice sees his name where he is typing, and his text within a second or two.
 5. As Carol, open the same document. She can read it and keep private notes, but not edit.
 6. As Alice, open **Team budget**, change a number and watch the totals.
 7. On the home page, use **Import a file** with a `.docx`, `.md`, `.txt` or `.csv` file.
@@ -32,7 +36,7 @@ Use Alice in a normal window and Bob in a private one.
 
 | Item | Where |
 | --- | --- |
-| Source code | `backend/`, `frontend/` |
+| Source code | `DocShare-source.zip`, or `backend/` and `frontend/` on GitHub |
 | Setup and run instructions | `README.md` |
 | Architecture note, with diagrams | `ARCHITECTURE.md`, `ARCHITECTURE.pdf` |
 | AI workflow note | `AI_WORKFLOW.md`, `AI_WORKFLOW.pdf` |
