@@ -11,6 +11,7 @@ from app.services.auth_service import (
     authenticate_session_token,
     verify_csrf_token,
 )
+from app.services.login_limiter import LoginLimiter
 from app.services.notification_hub import NotificationHub
 from app.services.presence_service import PresenceBoard
 
@@ -27,6 +28,16 @@ def get_notification_hub(request: Request) -> NotificationHub:
 
 def get_presence_board(request: Request) -> PresenceBoard:
     return request.app.state.presence_board
+
+
+def get_login_limiter(request: Request) -> LoginLimiter:
+    return request.app.state.login_limiter
+
+
+def get_client_address(request: Request) -> str:
+    """Cloud Run adds the real address last. Anything before it was sent by the client."""
+    forwarded = request.headers.get("X-Forwarded-For", "").rsplit(",", 1)[-1].strip()
+    return forwarded or (request.client.host if request.client else "unknown")
 
 
 def get_db(request: Request) -> Generator[Session, None, None]:
