@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from 'react'
 import { api } from '../api/client'
+import { emitLiveEvent, TAB_ID, type LiveEvent } from '../lib/liveEvents'
 import { useAuth } from './AuthContext'
 import type { NotificationItem } from '../types/api'
 
@@ -78,7 +79,9 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
 
     void refresh()
 
-    const source = new EventSource('/api/notifications/stream', { withCredentials: true })
+    const source = new EventSource(`/api/notifications/stream?client_id=${TAB_ID}`, {
+      withCredentials: true,
+    })
 
     const handleNotificationEvent = (event: MessageEvent<string>) => {
       try {
@@ -115,6 +118,11 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
 
     source.addEventListener('notification', handleNotificationEvent as EventListener)
     source.addEventListener('comments_changed', handleCommentsEvent as EventListener)
+    for (const type of ['connected', 'presence', 'document_saved']) {
+      source.addEventListener(type, (event: MessageEvent<string>) => {
+        emitLiveEvent({ ...JSON.parse(event.data), type } as LiveEvent)
+      })
+    }
 
     return () => {
       source.removeEventListener('notification', handleNotificationEvent as EventListener)

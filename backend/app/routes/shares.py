@@ -3,12 +3,13 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Response, status
 from sqlalchemy.orm import Session
 
-from app.dependencies import get_current_user, get_db, get_notification_hub
+from app.dependencies import get_current_user, get_db, get_notification_hub, get_presence_board
 from app.models import DocumentShare, User
 from app.schemas import ShareCreateRequest, ShareOut, ShareUpdateRequest
 from app.services import share_service
 from app.services.document_service import as_share_role
 from app.services.notification_hub import NotificationHub
+from app.services.presence_service import PresenceBoard
 
 router = APIRouter(prefix="/documents/{document_id}/shares", tags=["shares"])
 
@@ -77,6 +78,8 @@ def remove_share(
     user_id: int,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
+    board: PresenceBoard = Depends(get_presence_board),
 ) -> Response:
     share_service.remove_share(db, document_id, current_user, user_id)
+    board.remove_user(document_id, user_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

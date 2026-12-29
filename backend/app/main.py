@@ -16,10 +16,12 @@ from app.routes import (
     fonts,
     health,
     notifications,
+    presence,
     shares,
     versions,
 )
 from app.services.notification_hub import NotificationHub
+from app.services.presence_service import PresenceBoard
 from app.services.seed_service import add_missing_columns, seed_initial_data
 
 
@@ -53,6 +55,7 @@ def create_app(database_url: str | None = None) -> FastAPI:
     application.state.engine = engine
     application.state.session_factory = session_factory
     application.state.notification_hub = notification_hub
+    application.state.presence_board = PresenceBoard(notification_hub)
 
     if settings.cors_origins:
         application.add_middleware(
@@ -68,6 +71,7 @@ def create_app(database_url: str | None = None) -> FastAPI:
     application.include_router(documents.router, prefix="/api")
     application.include_router(comments.router, prefix="/api")
     application.include_router(fonts.router, prefix="/api")
+    application.include_router(presence.router, prefix="/api")
     application.include_router(shares.router, prefix="/api")
     application.include_router(notifications.router, prefix="/api")
     application.include_router(versions.router, prefix="/api")

@@ -3,7 +3,7 @@ from uuid import UUID
 from fastapi import APIRouter, Body, Depends, File, Response, UploadFile, status
 from sqlalchemy.orm import Session
 
-from app.dependencies import get_current_user, get_db
+from app.dependencies import get_current_user, get_db, get_presence_board
 from app.models import Document, User
 from app.schemas import (
     DocumentCreateRequest,
@@ -14,6 +14,7 @@ from app.schemas import (
     DocumentUpdateRequest,
 )
 from app.services import document_service, import_service
+from app.services.presence_service import PresenceBoard
 from app.services.sanitization import make_preview_html
 from app.timestamps import as_utc
 
@@ -122,6 +123,7 @@ def update_document(
     payload: DocumentUpdateRequest,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
+    board: PresenceBoard = Depends(get_presence_board),
 ) -> DocumentDetailOut:
     fields = payload.model_fields_set
     doc, role = document_service.update_document(
@@ -135,6 +137,7 @@ def update_document(
         title_provided="title" in fields,
         content_provided="content_html" in fields,
     )
+    board.announce_save(doc.id, doc.version)
     return _to_detail(doc, role)
 
 

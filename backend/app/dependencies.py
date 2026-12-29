@@ -12,6 +12,7 @@ from app.services.auth_service import (
     verify_csrf_token,
 )
 from app.services.notification_hub import NotificationHub
+from app.services.presence_service import PresenceBoard
 
 STATE_CHANGING_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 
@@ -22,6 +23,10 @@ def get_settings(request: Request) -> Settings:
 
 def get_notification_hub(request: Request) -> NotificationHub:
     return request.app.state.notification_hub
+
+
+def get_presence_board(request: Request) -> PresenceBoard:
+    return request.app.state.presence_board
 
 
 def get_db(request: Request) -> Generator[Session, None, None]:

@@ -236,6 +236,32 @@
   color: var(--color-sage-700);
 }
 
+/* Where another person is typing. Takes up no room in the text. */
+.peer-caret {
+  position: relative;
+  margin-inline: -1px;
+  border-left: 2px solid var(--peer-color);
+  pointer-events: none;
+  user-select: none;
+}
+
+.peer-caret::after {
+  content: attr(data-name);
+  position: absolute;
+  bottom: 100%;
+  left: -2px;
+  padding: 0 0.3rem;
+  border-radius: 3px 3px 3px 0;
+  background-color: var(--peer-color);
+  color: #fff;
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  font-size: 0.6875rem;
+  font-style: normal;
+  font-weight: 500;
+  line-height: 1rem;
+  white-space: nowrap;
+}
+
 /* Only for the comment being written or read. */
 .comment-highlight {
   background-color: rgba(250, 190, 40, 0.4);
@@ -364,7 +390,8 @@
     background: none !important;
   }
 
-  .comment-avatars {
+  .comment-avatars,
+  .peer-caret {
     display: none;
   }
 

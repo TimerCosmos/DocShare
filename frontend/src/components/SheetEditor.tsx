@@ -1,7 +1,8 @@
-import { useMemo, useState, type KeyboardEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useAutosave } from '../hooks/useAutosave'
 import { useCommentHover } from '../hooks/useCommentHover'
 import { useComments } from '../hooks/useComments'
+import { useLiveDocument } from '../hooks/useLiveDocument'
 import { useSidePanel } from '../hooks/useSidePanel'
 import { downloadText } from '../lib/download'
 import { canEdit } from '../lib/roles'
@@ -63,6 +64,20 @@ export function SheetEditor({ doc, onReloadRequested }: FileEditorProps) {
     enabled: mayEdit,
   })
 
+  const live = useLiveDocument(doc, autosave, (latest) => {
+    const next = latest.sheet_data ?? EMPTY_SHEET
+    // Undo steps hold whole sheets, so keeping them could undo what the other person did.
+    setHistory({ past: [], present: next, future: [] })
+    return JSON.stringify(next)
+  })
+  const { people, reportPosition } = live
+
+  // From the first move onwards, tell the others which cell this user is on.
+  const startRef = useRef(selected)
+  useEffect(() => {
+    if (mayEdit && selected !== startRef.current) reportPosition(cellName(selected))
+  }, [mayEdit, selected, reportPosition])
+
   function show(next: History) {
     setHistory(next)
     autosave.update({ content: JSON.stringify(next.present) })
@@ -123,6 +138,7 @@ export function SheetEditor({ doc, onReloadRequested }: FileEditorProps) {
     <EditorShell
       doc={doc}
       autosave={autosave}
+      live={live}
       getPlainText={() =>
         calculatedRows(sheet)
           .map((row) => row.join('\t'))
@@ -147,6 +163,7 @@ export function SheetEditor({ doc, onReloadRequested }: FileEditorProps) {
           selected={selected}
           onSelectedChange={setSelected}
           commentsByCell={commentsByCell}
+          people={people}
           onChange={change}
         />
         <CommentHoverCard hover={hover} />

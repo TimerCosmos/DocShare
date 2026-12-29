@@ -298,6 +298,28 @@ export const api = {
     )
   },
 
+  /** Resolves to the newest saved version number. */
+  reportPresence(
+    documentId: string,
+    tabId: string,
+    position: string | null,
+  ): Promise<{ version: number }> {
+    return request<{ version: number }>(
+      `/documents/${encodeURIComponent(documentId)}/presence/${tabId}`,
+      {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ position }),
+      },
+    )
+  },
+
+  leaveDocument(documentId: string, tabId: string): Promise<void> {
+    return request<void>(`/documents/${encodeURIComponent(documentId)}/presence/${tabId}`, {
+      method: 'DELETE',
+    })
+  },
+
   listNotifications(): Promise<NotificationListResponse> {
     return request<NotificationListResponse>('/notifications')
   },

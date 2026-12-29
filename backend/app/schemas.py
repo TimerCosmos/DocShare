@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Literal, Self
+from typing import Annotated, Literal, Self
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -175,6 +175,17 @@ class FontOut(BaseModel):
 
     id: UUID
     name: str
+
+
+ClientId = Annotated[str, Field(pattern=r"^[0-9a-f-]{36}$")]
+
+
+class PresenceRequest(BaseModel):
+    position: str | None = Field(default=None, pattern=r"^([0-9]{1,9}|[A-Z][0-9]{1,3})$")
+
+
+class PresenceOut(BaseModel):
+    version: int
 
 
 class NotificationOut(BaseModel):

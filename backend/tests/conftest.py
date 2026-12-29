@@ -38,6 +38,9 @@ class AuthenticatedClient:
     def post(self, url: str, **kwargs: Any) -> Any:
         return self._client.post(url, **self._with_csrf(kwargs))
 
+    def put(self, url: str, **kwargs: Any) -> Any:
+        return self._client.put(url, **self._with_csrf(kwargs))
+
     def patch(self, url: str, **kwargs: Any) -> Any:
         return self._client.patch(url, **self._with_csrf(kwargs))
 
