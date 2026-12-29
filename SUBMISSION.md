@@ -4,6 +4,10 @@
 
 **Source:** https://github.com/TimerCosmos/DocShare
 
+**Walkthrough video:** the link is in `VIDEO_URL.txt`
+
+**Google Drive:** this folder holds everything listed below. The source code is in `DocShare-source.zip`.
+
 ## Demo accounts
 
 All three use the password `DemoPass123`. On the sign-in page, click a name to fill in the form.
@@ -32,7 +36,7 @@ Use Alice in a normal window and Bob in a private one.
 
 | Item | Where |
 | --- | --- |
-| Source code | `backend/`, `frontend/` |
+| Source code | `DocShare-source.zip`, or `backend/` and `frontend/` on GitHub |
 | Setup and run instructions | `README.md` |
 | Architecture note, with diagrams | `ARCHITECTURE.md`, `ARCHITECTURE.pdf` |
 | AI workflow note | `AI_WORKFLOW.md`, `AI_WORKFLOW.pdf` |
