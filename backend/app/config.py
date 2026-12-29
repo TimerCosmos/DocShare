@@ -56,6 +56,7 @@ def _load_jwt_secret(*, is_production: bool) -> str:
 
 @dataclass(frozen=True)
 class Settings:
+    is_production: bool
     database_url: str
     jwt_secret: str
     jwt_expire_hours: int
@@ -89,6 +90,7 @@ def load_settings(database_url_override: str | None = None) -> Settings:
         static_dir = default_dist if default_dist.is_dir() else None
 
     return Settings(
+        is_production=is_production,
         database_url=database_url,
         jwt_secret=jwt_secret,
         jwt_expire_hours=jwt_expire_hours,

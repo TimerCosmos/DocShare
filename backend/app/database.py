@@ -14,6 +14,10 @@ def create_db_engine(database_url: str) -> Engine:
     is_sqlite = database_url.startswith("sqlite")
     if is_sqlite:
         connect_args["check_same_thread"] = False
+    else:
+        # Poolers such as Neon's may switch server connections between transactions,
+        # which breaks statements prepared on an earlier one.
+        connect_args["prepare_threshold"] = None
 
     engine = create_engine(
         database_url,

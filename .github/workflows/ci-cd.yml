@@ -52,6 +52,12 @@ jobs:
         working-directory: frontend
         run: npm run build
 
+      - name: Run browser tests
+        working-directory: frontend
+        run: |
+          npx playwright install --with-deps chromium
+          npm run test:e2e
+
   deploy:
     name: Deploy to Cloud Run
     needs: ci
@@ -98,6 +104,7 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+      # One instance: live notifications are kept in memory, and each open tab holds one request.
       - name: Deploy to Cloud Run
         run: |
           IMAGE="${GCP_REGION}-docker.pkg.dev/${GCP_PROJECT_ID}/${GCP_AR_REPO}/${CLOUD_RUN_SERVICE}:${GITHUB_SHA}"
@@ -111,7 +118,8 @@ jobs:
             --cpu=1 \
             --memory=512Mi \
             --min-instances=0 \
-            --max-instances=3 \
+            --max-instances=1 \
+            --concurrency=250 \
             --timeout=300 \
             --update-env-vars="COOKIE_SECURE=true,CORS_ORIGINS=,JWT_EXPIRE_HOURS=24" \
             --update-secrets="JWT_SECRET=DOCSHARE_JWT_SECRET:latest" \
