@@ -6,10 +6,12 @@ A lightweight collaborative document editor inspired by Google Docs, built with 
 
 - **Secure authentication**: Email + password **Sign Up**, **Sign In**, and **Sign Out** with memory-hard `scrypt` password hashing, password strength validation, `HttpOnly` + `SameSite=Lax` signed session cookies, server-side session revocation (`user_sessions` table), and session-bound `X-CSRF-Token` CSRF protection on all state-changing requests.
 - **Document management**: Separate **My documents** and **Shared with me** lists (newest first), document creation, inline click-to-rename, and owner-only deletion.
-- **Rich text editor**: Page-like Tiptap 3 editor with reactive toolbar controls (Bold, Italic, Underline, H1, H2, H3, Bulleted list, Numbered list, Undo, Redo).
-- **Autosave & conflict safety**: Single-flight autosave 1 second after typing stops, leave-page flush + tab-close warning, atomic SQL version checks (`409 Conflict` stops saving and offers **Reload** and **Copy my version**).
-- **Sharing & access control**: Single shared access helper across all document endpoints (`404` for no access, `403` for non-owner share/delete actions), inline share dialog with add/remove collaborators.
-- **File import**: Import `.txt`, `.md`, and `.docx` files up to 2 MB, sanitized through `nh3` on every save and import.
+- **Workspace**: Full-width home with search, templates, and cards that show a live preview and your access level. Light, dark, and system themes.
+- **Export**: Markdown download, or PDF through the browser's print window (always dark text on white).
+- **Rich text editor**: Page-like Tiptap 3 editor with an outline of headings, document details, and reactive toolbar controls (Bold, Italic, Underline, H1, H2, H3, Bulleted list, Numbered list, Undo, Redo).
+- **Autosave & conflict safety**: Single-flight autosave 1 second after typing stops, leave-page flush + tab-close warning, a prompt before leaving when a save fails, atomic SQL version checks (`409 Conflict` stops saving and offers **Reload** and **Copy my version**).
+- **Sharing & access control**: Single shared access helper across all document endpoints (`404` for no access, `403` for non-owner share/delete actions), viewer, editor, and manager roles, and live share notifications.
+- **File import**: Import `.txt`, `.md`, and `.docx` files up to 2 MB, sanitized through `nh3` on every save and import. Images inside `.docx` files are not imported.
 
 ---
 

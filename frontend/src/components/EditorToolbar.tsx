@@ -36,8 +36,8 @@ function ToolbarButton({
       onClick={onClick}
       className={`inline-flex h-8 min-w-8 items-center justify-center rounded-md px-2 text-sm font-medium transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 ${
         active
-          ? 'bg-blue-100 text-blue-800 ring-1 ring-inset ring-blue-300 dark:bg-blue-950 dark:text-blue-200 dark:ring-blue-700'
-          : 'text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
+          ? 'bg-brand-100 text-brand-800 ring-1 ring-inset ring-brand-300 dark:bg-brand-950 dark:text-brand-200 dark:ring-brand-700'
+          : 'text-sage-700 hover:bg-sage-100 dark:text-sage-300 dark:hover:bg-sage-800'
       }`}
     >
       {children}
@@ -85,9 +85,9 @@ export function EditorToolbar({ editor, disabled = false }: EditorToolbarProps) 
     <div
       role="toolbar"
       aria-label="Formatting toolbar"
-      className="border-b border-slate-200 bg-white/95 backdrop-blur sticky top-0 z-10 dark:border-slate-800 dark:bg-slate-900/95"
+      className="shrink-0 border-b border-sage-200 bg-white print:hidden dark:border-sage-800 dark:bg-sage-900"
     >
-      <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-1 px-4 py-2 sm:px-6">
+      <div className="flex flex-wrap items-center gap-1 lg:justify-center px-4 py-2 sm:px-6">
         <div className="flex items-center gap-0.5">
           <ToolbarButton
             label="Undo"
@@ -113,7 +113,7 @@ export function EditorToolbar({ editor, disabled = false }: EditorToolbarProps) 
           </ToolbarButton>
         </div>
 
-        <span className="mx-1.5 h-5 w-px bg-slate-200 dark:bg-slate-700" aria-hidden="true" />
+        <span className="mx-1.5 h-5 w-px bg-sage-200 dark:bg-sage-700" aria-hidden="true" />
 
         <div className="flex items-center gap-0.5">
           <ToolbarButton
@@ -145,7 +145,7 @@ export function EditorToolbar({ editor, disabled = false }: EditorToolbarProps) 
           </ToolbarButton>
         </div>
 
-        <span className="mx-1.5 h-5 w-px bg-slate-200 dark:bg-slate-700" aria-hidden="true" />
+        <span className="mx-1.5 h-5 w-px bg-sage-200 dark:bg-sage-700" aria-hidden="true" />
 
         <div className="flex items-center gap-0.5">
           <ToolbarButton
@@ -177,7 +177,7 @@ export function EditorToolbar({ editor, disabled = false }: EditorToolbarProps) 
           </ToolbarButton>
         </div>
 
-        <span className="mx-1.5 h-5 w-px bg-slate-200 dark:bg-slate-700" aria-hidden="true" />
+        <span className="mx-1.5 h-5 w-px bg-sage-200 dark:bg-sage-700" aria-hidden="true" />
 
         <div className="flex items-center gap-0.5">
           <ToolbarButton

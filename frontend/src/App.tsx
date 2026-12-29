@@ -12,8 +12,8 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
 
   if (loading) {
     return (
-      <main className="min-h-screen bg-slate-50 flex items-center justify-center p-6 dark:bg-slate-950">
-        <div className="text-sm text-slate-500 dark:text-slate-400">Checking session…</div>
+      <main className="min-h-screen bg-sage-50 flex items-center justify-center p-6 dark:bg-sage-950">
+        <div className="text-sm text-sage-500 dark:text-sage-400">Checking session…</div>
       </main>
     )
   }

@@ -1,6 +1,9 @@
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { defineConfig } from '@playwright/test'
 
 const PORT = 8123
+const databaseFile = join(tmpdir(), `docshare-e2e-${Date.now()}.db`).replaceAll('\\', '/')
 
 // Runs against the production build served by FastAPI, using a throwaway SQLite database.
 export default defineConfig({
@@ -14,7 +17,7 @@ export default defineConfig({
   webServer: {
     command: `${process.env.PYTHON ?? 'python'} -m uvicorn app.main:app --port ${PORT}`,
     cwd: '../backend',
-    env: { DATABASE_URL: 'sqlite:///./e2e_verify.db', COOKIE_SECURE: 'false' },
+    env: { DATABASE_URL: `sqlite:///${databaseFile}`, COOKIE_SECURE: 'false' },
     url: `http://localhost:${PORT}/api/health`,
   },
 })

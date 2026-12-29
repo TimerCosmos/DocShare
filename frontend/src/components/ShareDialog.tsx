@@ -221,22 +221,22 @@ export function ShareDialog({
       role="dialog"
       aria-modal="true"
       aria-labelledby="share-dialog-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 dark:bg-black/70"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-sage-900/50 p-4 dark:bg-black/70"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-lg rounded-xl border border-slate-200 bg-white p-6 shadow-xl dark:border-slate-700 dark:bg-slate-900"
+        className="w-full max-w-lg rounded-xl border border-sage-200 bg-white p-6 shadow-xl dark:border-sage-700 dark:bg-sage-900"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
             <h2
               id="share-dialog-title"
-              className="text-base font-semibold text-slate-900 dark:text-slate-50"
+              className="text-base font-semibold text-sage-900 dark:text-sage-50"
             >
               Share document
             </h2>
-            <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
+            <p className="mt-0.5 truncate text-xs text-sage-500 dark:text-sage-400">
               {documentTitle || 'Untitled document'}
             </p>
           </div>
@@ -244,7 +244,7 @@ export function ShareDialog({
             type="button"
             aria-label="Close share dialog"
             onClick={onClose}
-            className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 cursor-pointer dark:hover:bg-slate-800 dark:hover:text-slate-200"
+            className="rounded-lg p-1 text-sage-400 hover:bg-sage-100 hover:text-sage-600 cursor-pointer dark:hover:bg-sage-800 dark:hover:text-sage-200"
           >
             ✕
           </button>
@@ -253,7 +253,7 @@ export function ShareDialog({
         <form onSubmit={(event) => void handleAddShare(event)} className="mt-5" noValidate>
           <label
             htmlFor="share-email-input"
-            className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+            className="block text-xs font-medium text-sage-700 dark:text-sage-300"
           >
             Add people by name or email
           </label>
@@ -281,21 +281,21 @@ export function ShareDialog({
                 }}
                 onKeyDown={handleInputKeyDown}
                 placeholder="Type 2+ chars to search users…"
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500"
+                className="w-full rounded-lg border border-sage-300 bg-white px-3 py-2 text-sm text-sage-900 placeholder:text-sage-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 dark:border-sage-700 dark:bg-sage-800 dark:text-sage-100 dark:placeholder:text-sage-500"
               />
 
               {dropdownOpen && (
                 <div
                   id="collaborator-suggestions"
                   role="listbox"
-                  className="absolute left-0 right-0 top-full z-20 mt-1 max-h-56 overflow-y-auto rounded-lg border border-slate-200 bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-slate-800"
+                  className="absolute left-0 right-0 top-full z-20 mt-1 max-h-56 overflow-y-auto rounded-lg border border-sage-200 bg-white py-1 shadow-lg dark:border-sage-700 dark:bg-sage-800"
                 >
                   {searching ? (
-                    <div className="px-3 py-2.5 text-xs text-slate-500 dark:text-slate-400">
+                    <div className="px-3 py-2.5 text-xs text-sage-500 dark:text-sage-400">
                       Searching users…
                     </div>
                   ) : suggestions.length === 0 ? (
-                    <div className="px-3 py-2.5 text-xs text-slate-500 dark:text-slate-400">
+                    <div className="px-3 py-2.5 text-xs text-sage-500 dark:text-sage-400">
                       No matching users found.
                     </div>
                   ) : (
@@ -314,18 +314,18 @@ export function ShareDialog({
                           onMouseEnter={() => setActiveIndex(index)}
                           className={`flex w-full items-center gap-2.5 px-3 py-2 text-left transition cursor-pointer ${
                             isActive
-                              ? 'bg-blue-50 dark:bg-blue-950/60'
-                              : 'hover:bg-slate-50 dark:hover:bg-slate-700/60'
+                              ? 'bg-brand-50 dark:bg-brand-950/60'
+                              : 'hover:bg-sage-50 dark:hover:bg-sage-700/60'
                           }`}
                         >
-                          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-blue-100 text-xs font-semibold text-blue-700 dark:bg-blue-950 dark:text-blue-300">
+                          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-100 text-xs font-semibold text-brand-700 dark:bg-brand-950 dark:text-brand-300">
                             {candidate.name.charAt(0).toUpperCase()}
                           </span>
                           <span className="min-w-0 flex-1">
-                            <span className="block truncate text-sm font-medium text-slate-900 dark:text-slate-100">
+                            <span className="block truncate text-sm font-medium text-sage-900 dark:text-sage-100">
                               {candidate.name}
                             </span>
-                            <span className="block truncate text-xs text-slate-500 dark:text-slate-400">
+                            <span className="block truncate text-xs text-sage-500 dark:text-sage-400">
                               {candidate.email}
                             </span>
                           </span>
@@ -343,7 +343,7 @@ export function ShareDialog({
                 value={role}
                 disabled={submitting}
                 onChange={(event) => setRole(event.target.value as ShareRole)}
-                className="rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm text-slate-800 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                className="rounded-lg border border-sage-300 bg-white px-2.5 py-2 text-sm text-sage-800 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 cursor-pointer dark:border-sage-700 dark:bg-sage-800 dark:text-sage-100"
               >
                 {ROLE_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
@@ -355,14 +355,14 @@ export function ShareDialog({
               <button
                 type="submit"
                 disabled={submitting}
-                className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60 cursor-pointer"
+                className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-60 cursor-pointer"
               >
                 {submitting ? 'Sharing…' : 'Share'}
               </button>
             </div>
           </div>
 
-          <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+          <p className="mt-1.5 text-[11px] text-sage-500 dark:text-sage-400">
             Viewer: read-only · Editor: can edit · Manager: can edit &amp; manage shares (only Owner can delete)
           </p>
 
@@ -374,7 +374,7 @@ export function ShareDialog({
         </form>
 
         <div className="mt-6">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-sage-500 dark:text-sage-400">
             People with access
           </h3>
 
@@ -389,7 +389,7 @@ export function ShareDialog({
               {[0, 1].map((idx) => (
                 <div
                   key={idx}
-                  className="h-12 animate-pulse rounded-lg border border-slate-100 bg-slate-50 dark:border-slate-800 dark:bg-slate-800/60"
+                  className="h-12 animate-pulse rounded-lg border border-sage-100 bg-sage-50 dark:border-sage-800 dark:bg-sage-800/60"
                 />
               ))}
             </div>
@@ -399,35 +399,35 @@ export function ShareDialog({
               <button
                 type="button"
                 onClick={() => void loadShares()}
-                className="mt-2 rounded bg-white px-2.5 py-1 text-xs font-medium text-red-700 border border-red-200 hover:bg-red-100 cursor-pointer dark:border-red-800 dark:bg-slate-900 dark:text-red-300 dark:hover:bg-red-950"
+                className="mt-2 rounded bg-white px-2.5 py-1 text-xs font-medium text-red-700 border border-red-200 hover:bg-red-100 cursor-pointer dark:border-red-800 dark:bg-sage-900 dark:text-red-300 dark:hover:bg-red-950"
               >
                 Retry
               </button>
             </div>
           ) : (
-            <ul className="mt-3 divide-y divide-slate-100 rounded-lg border border-slate-200 dark:divide-slate-800 dark:border-slate-700">
+            <ul className="mt-3 divide-y divide-sage-100 rounded-lg border border-sage-200 dark:divide-sage-800 dark:border-sage-700">
               {/* Creator / Owner is always listed first and locked */}
-              <li className="flex items-center justify-between gap-3 px-3.5 py-2.5 bg-slate-50/70 dark:bg-slate-800/40">
+              <li className="flex items-center justify-between gap-3 px-3.5 py-2.5 bg-sage-50/70 dark:bg-sage-800/40">
                 <div className="min-w-0">
-                  <div className="truncate text-sm font-medium text-slate-900 dark:text-slate-100">
+                  <div className="truncate text-sm font-medium text-sage-900 dark:text-sage-100">
                     {owner.name}
                     {owner.id === currentUserId && (
-                      <span className="ml-1.5 text-xs font-normal text-slate-500 dark:text-slate-400">
+                      <span className="ml-1.5 text-xs font-normal text-sage-500 dark:text-sage-400">
                         (you)
                       </span>
                     )}
                   </div>
-                  <div className="truncate text-xs text-slate-500 dark:text-slate-400">
+                  <div className="truncate text-xs text-sage-500 dark:text-sage-400">
                     {owner.email}
                   </div>
                 </div>
-                <span className="shrink-0 rounded-md bg-blue-100 px-2.5 py-1 text-xs font-semibold text-blue-800 dark:bg-blue-950 dark:text-blue-200">
+                <span className="shrink-0 rounded-md bg-brand-100 px-2.5 py-1 text-xs font-semibold text-brand-800 dark:bg-brand-950 dark:text-brand-200">
                   Owner
                 </span>
               </li>
 
               {shares.length === 0 ? (
-                <li className="px-4 py-4 text-center text-xs text-slate-500 dark:text-slate-400">
+                <li className="px-4 py-4 text-center text-xs text-sage-500 dark:text-sage-400">
                   Not shared with anyone else yet.
                 </li>
               ) : (
@@ -442,21 +442,21 @@ export function ShareDialog({
                       className="flex items-center justify-between gap-3 px-3.5 py-2.5"
                     >
                       <div className="min-w-0">
-                        <div className="truncate text-sm font-medium text-slate-900 dark:text-slate-100">
+                        <div className="truncate text-sm font-medium text-sage-900 dark:text-sage-100">
                           {share.name}
                           {isSelf && (
-                            <span className="ml-1.5 text-xs font-normal text-slate-500 dark:text-slate-400">
+                            <span className="ml-1.5 text-xs font-normal text-sage-500 dark:text-sage-400">
                               (you)
                             </span>
                           )}
                         </div>
-                        <div className="truncate text-xs text-slate-500 dark:text-slate-400">
+                        <div className="truncate text-xs text-sage-500 dark:text-sage-400">
                           {share.email}
                         </div>
                       </div>
                       <div className="flex shrink-0 items-center gap-2">
                         {isSelf ? (
-                          <span className="rounded bg-slate-100 px-2.5 py-1 text-xs font-medium capitalize text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                          <span className="rounded bg-sage-100 px-2.5 py-1 text-xs font-medium capitalize text-sage-600 dark:bg-sage-800 dark:text-sage-300">
                             {share.role}
                           </span>
                         ) : (
@@ -471,7 +471,7 @@ export function ShareDialog({
                                   event.target.value as ShareRole,
                                 )
                               }
-                              className="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-700 focus:border-blue-500 focus:outline-none disabled:opacity-50 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                              className="rounded-md border border-sage-200 bg-white px-2 py-1 text-xs font-medium text-sage-700 focus:border-brand-500 focus:outline-none disabled:opacity-50 cursor-pointer dark:border-sage-700 dark:bg-sage-800 dark:text-sage-200"
                             >
                               {ROLE_OPTIONS.map((opt) => (
                                 <option key={opt.value} value={opt.value}>
@@ -502,7 +502,7 @@ export function ShareDialog({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+            className="rounded-lg border border-sage-300 bg-white px-4 py-2 text-sm font-medium text-sage-700 hover:bg-sage-50 cursor-pointer dark:border-sage-700 dark:bg-sage-800 dark:text-sage-200 dark:hover:bg-sage-700"
           >
             Done
           </button>
