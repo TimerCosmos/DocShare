@@ -111,7 +111,8 @@ docker build -t docshare .
 ```bash
 docker run --rm -p 8000:8000 \
   -e PORT=8000 \
-  -e JWT_SECRET="replace-with-a-long-random-secret" \
+  -e COOKIE_SECURE=false \
+  -e JWT_SECRET="$(openssl rand -hex 32)" \
   docshare
 ```
 
@@ -120,9 +121,8 @@ docker run --rm -p 8000:8000 \
 ```bash
 docker run --rm -p 8000:8000 \
   -e PORT=8000 \
-  -e COOKIE_SECURE=true \
   -e DATABASE_URL="postgresql://user:password@host:5432/docshare" \
-  -e JWT_SECRET="replace-with-a-long-random-secret" \
+  -e JWT_SECRET="your-fixed-random-value-of-32-or-more-characters" \
   docshare
 ```
 
@@ -146,6 +146,14 @@ cd frontend
 npm run build
 ```
 
+Browser tests (Playwright) drive that build through a real FastAPI server and a throwaway database. Run them from a shell where the backend virtual environment is active:
+
+```bash
+cd frontend
+npx playwright install chromium
+npm run build && npm run test:e2e
+```
+
 ---
 
 ## Environment Variables
@@ -153,9 +161,10 @@ npm run build
 | Variable | Default | Description |
 | --- | --- | --- |
 | `DATABASE_URL` | `sqlite:///./docshare.db` | SQLAlchemy database URL. `postgresql://` is automatically rewritten to `postgresql+psycopg://`. |
-| `JWT_SECRET` | `dev-only-insecure-secret-change-me` | HMAC secret for signing session JWTs. Set a strong secret in production. |
+| `APP_ENV` | `development` | The Docker image sets `production`, which makes a strong `JWT_SECRET` mandatory and turns on `Secure` cookies by default. |
+| `JWT_SECRET` | `dev-only-insecure-secret-change-me` | HMAC secret for signing session JWTs. In production the app refuses to start unless this is a value of at least 32 characters. |
 | `JWT_EXPIRE_HOURS` | `24` | Session lifetime in hours. |
-| `COOKIE_SECURE` | `false` | Set `true` in HTTPS production so session and CSRF cookies carry the `Secure` attribute. |
+| `COOKIE_SECURE` | `false`, or `true` in production | Set `true` behind HTTPS so session and CSRF cookies carry the `Secure` attribute. |
 | `DEMO_USER_PASSWORD` | `DemoPass123` | Password hashed for the three seeded demo accounts. |
 | `CORS_ORIGINS` | `http://localhost:5173` | Comma-separated list of allowed CORS origins for local dev. |
 | `STATIC_DIR` | Auto-detects `frontend/dist` | Directory containing built frontend assets served by FastAPI (set to `/app/static` in Docker). |
@@ -195,5 +204,3 @@ DocShare/
         ├── components/        # EditorToolbar, ShareDialog
         └── pages/             # LoginPage (Sign in / Create account), DocumentsPage, EditorPage
 ```
-#   D o c S h a r e  
- 

@@ -39,6 +39,21 @@ def normalize_database_url(url: str) -> str:
     return url
 
 
+DEV_JWT_SECRET = "dev-only-insecure-secret-change-me"
+MIN_JWT_SECRET_LENGTH = 32
+
+
+def _load_jwt_secret(*, is_production: bool) -> str:
+    """Return the signing secret, refusing to start production with a guessable one."""
+    secret = os.getenv("JWT_SECRET") or DEV_JWT_SECRET
+    if is_production and (secret == DEV_JWT_SECRET or len(secret) < MIN_JWT_SECRET_LENGTH):
+        raise RuntimeError(
+            "JWT_SECRET must be set to a random value of at least "
+            f"{MIN_JWT_SECRET_LENGTH} characters when APP_ENV=production."
+        )
+    return secret
+
+
 @dataclass(frozen=True)
 class Settings:
     database_url: str
@@ -56,9 +71,10 @@ def load_settings(database_url_override: str | None = None) -> Settings:
     raw_db_url = database_url_override or os.getenv("DATABASE_URL") or "sqlite:///./docshare.db"
     database_url = normalize_database_url(raw_db_url)
 
-    jwt_secret = os.getenv("JWT_SECRET") or "dev-only-insecure-secret-change-me"
+    is_production = os.getenv("APP_ENV", "development").strip().lower() == "production"
+    jwt_secret = _load_jwt_secret(is_production=is_production)
     jwt_expire_hours = int(os.getenv("JWT_EXPIRE_HOURS", "24"))
-    cookie_secure = _parse_bool(os.getenv("COOKIE_SECURE"), default=False)
+    cookie_secure = _parse_bool(os.getenv("COOKIE_SECURE"), default=is_production)
     demo_user_password = os.getenv("DEMO_USER_PASSWORD") or "DemoPass123"
 
     raw_origins = os.getenv("CORS_ORIGINS", "http://localhost:5173")
