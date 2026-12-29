@@ -94,6 +94,18 @@ test('a sheet can be filled in, calculated, undone and reopened', async ({ page 
   await page.reload()
   await expect(cell(page, 'A3')).toHaveText('42')
 
-  await page.getByRole('link', { name: '← Documents' }).click()
+  await page.getByRole('link', { name: '← Home' }).click()
   await expect(page.getByRole('listitem').filter({ hasText: 'Untitled sheet' })).toContainText('42')
+})
+
+test('the import button turns a CSV file into a sheet', async ({ page }) => {
+  await signIn(page)
+  const choosing = page.waitForEvent('filechooser')
+  await page.getByRole('button', { name: 'Import a file' }).click()
+  await (await choosing).setFiles({
+    name: 'costs.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from('Item,Cost\nRent,1200\nFood,300\nTotal,=SUM(B2:B3)\n'),
+  })
+  await expect(cell(page, 'B4')).toHaveText('1500')
 })

@@ -21,11 +21,21 @@ ALLOWED_TAGS: set[str] = {
     "hr",
     "br",
     "a",
+    "span",
 }
 
 ALLOWED_ATTRIBUTES: dict[str, set[str]] = {
     "a": {"href", "title"},
+    "span": {"style"},
 }
+
+# Which marker a list uses. frontend/src/lib/listStyle.ts offers the same names.
+LIST_STYLES: dict[str, dict[str, set[str]]] = {
+    "ul": {"data-list-style": {"circle", "square"}},
+    "ol": {"data-list-style": {"lower-alpha", "lower-roman"}},
+}
+
+ALLOWED_STYLES: set[str] = {"color", "background-color", "font-family", "font-size"}
 
 ALLOWED_URL_SCHEMES: set[str] = {"http", "https", "mailto"}
 
@@ -38,6 +48,8 @@ def sanitize_html(raw_html: str | None) -> str:
         raw_html,
         tags=ALLOWED_TAGS,
         attributes=ALLOWED_ATTRIBUTES,
+        tag_attribute_values=LIST_STYLES,
+        filter_style_properties=ALLOWED_STYLES,
         url_schemes=ALLOWED_URL_SCHEMES,
         link_rel="noopener noreferrer",
     )

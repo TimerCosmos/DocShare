@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 from typing import Any
 import uuid
 
-from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String, Text, Uuid
+from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, LargeBinary, String, Text, UniqueConstraint, Uuid
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -139,6 +139,26 @@ class DocumentShare(Base):
 
     document: Mapped[Document] = relationship(back_populates="shares")
     user: Mapped[User] = relationship(back_populates="shared_documents")
+
+
+class DocumentFont(Base):
+    """An uploaded font. It belongs to a document so that everyone who opens it sees the font."""
+
+    __tablename__ = "document_fonts"
+    __table_args__ = (UniqueConstraint("document_id", "name"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        primary_key=True,
+        default=uuid.uuid4,
+    )
+    document_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("documents.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    name: Mapped[str] = mapped_column(String(80), nullable=False)
+    media_type: Mapped[str] = mapped_column(String(40), nullable=False)
+    data: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
 
 
 class Notification(Base):

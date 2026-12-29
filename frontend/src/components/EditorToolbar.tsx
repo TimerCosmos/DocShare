@@ -1,12 +1,15 @@
 import { useEditorState, type Editor } from '@tiptap/react'
+import type { DocumentFonts } from '../hooks/useDocumentFonts'
+import { ListStyleMenu, TextStyleControls } from './TextStyleControls'
 import { ToolbarButton } from './ToolbarButton'
 
 interface EditorToolbarProps {
   editor: Editor | null
+  fonts: DocumentFonts
   disabled?: boolean
 }
 
-export function EditorToolbar({ editor, disabled = false }: EditorToolbarProps) {
+export function EditorToolbar({ editor, fonts, disabled = false }: EditorToolbarProps) {
   const state = useEditorState({
     editor,
     selector: (ctx) => {
@@ -73,6 +76,10 @@ export function EditorToolbar({ editor, disabled = false }: EditorToolbarProps) 
             </svg>
           </ToolbarButton>
         </div>
+
+        <span className="mx-1.5 h-5 w-px bg-sage-200 dark:bg-sage-700" aria-hidden="true" />
+
+        {editor && <TextStyleControls editor={editor} fonts={fonts} />}
 
         <span className="mx-1.5 h-5 w-px bg-sage-200 dark:bg-sage-700" aria-hidden="true" />
 
@@ -169,6 +176,7 @@ export function EditorToolbar({ editor, disabled = false }: EditorToolbarProps) 
               <text x="2.2" y="16" fontSize="5.5" fill="currentColor" stroke="none" fontFamily="sans-serif">3</text>
             </svg>
           </ToolbarButton>
+          {editor && <ListStyleMenu editor={editor} />}
         </div>
       </div>
     </div>

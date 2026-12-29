@@ -9,7 +9,7 @@ from fastapi.responses import FileResponse
 
 from app.config import Settings, load_settings
 from app.database import Base, create_db_engine, create_session_factory
-from app.routes import auth, documents, health, notifications, shares
+from app.routes import auth, documents, fonts, health, notifications, shares
 from app.services.notification_hub import NotificationHub
 from app.services.seed_service import add_missing_columns, seed_initial_data
 
@@ -57,6 +57,7 @@ def create_app(database_url: str | None = None) -> FastAPI:
     application.include_router(health.router, prefix="/api")
     application.include_router(auth.router, prefix="/api")
     application.include_router(documents.router, prefix="/api")
+    application.include_router(fonts.router, prefix="/api")
     application.include_router(shares.router, prefix="/api")
     application.include_router(notifications.router, prefix="/api")
 

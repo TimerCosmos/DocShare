@@ -2,6 +2,7 @@ import type {
   AuthSessionResponse,
   DocumentCreateInput,
   DocumentDetail,
+  DocumentFont,
   DocumentListResponse,
   DocumentShare,
   DocumentUpdateInput,
@@ -193,6 +194,19 @@ export const api = {
     const formData = new FormData()
     formData.append('file', file)
     return request<DocumentDetail>('/documents/import', {
+      method: 'POST',
+      body: formData,
+    })
+  },
+
+  listFonts(documentId: string): Promise<DocumentFont[]> {
+    return request<DocumentFont[]>(`/documents/${encodeURIComponent(documentId)}/fonts`)
+  },
+
+  uploadFont(documentId: string, file: File): Promise<DocumentFont> {
+    const formData = new FormData()
+    formData.append('file', file)
+    return request<DocumentFont>(`/documents/${encodeURIComponent(documentId)}/fonts`, {
       method: 'POST',
       body: formData,
     })

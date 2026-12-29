@@ -1,8 +1,11 @@
 import { EditorContent, useEditor } from '@tiptap/react'
+import { BackgroundColor, Color, FontFamily, FontSize, TextStyle } from '@tiptap/extension-text-style'
 import StarterKit from '@tiptap/starter-kit'
+import { useDocumentFonts } from '../hooks/useDocumentFonts'
 import { useAutosave } from '../hooks/useAutosave'
 import { downloadText } from '../lib/download'
 import { toMarkdown } from '../lib/exportMarkdown'
+import { ListStyle } from '../lib/listStyle'
 import type { DocumentDetail } from '../types/api'
 import { DocumentDetails } from './DocumentDetails'
 import { DocumentOutline } from './DocumentOutline'
@@ -26,12 +29,20 @@ export function TextEditor({ doc, onReloadRequested }: FileEditorProps) {
     enabled: canEdit,
   })
 
+  const fonts = useDocumentFonts(doc.id)
+
   const editor = useEditor({
     extensions: [
       StarterKit.configure({
         heading: { levels: [1, 2, 3] },
         link: { openOnClick: !canEdit },
       }),
+      TextStyle,
+      Color,
+      BackgroundColor,
+      FontFamily,
+      FontSize,
+      ListStyle,
     ],
     editable: canEdit,
     content: initialContent,
@@ -60,7 +71,7 @@ export function TextEditor({ doc, onReloadRequested }: FileEditorProps) {
         />
       )}
     >
-      {canEdit && <EditorToolbar editor={editor} />}
+      {canEdit && <EditorToolbar editor={editor} fonts={fonts} />}
 
       <div className="flex min-h-0 flex-1 print:block">
         <aside className="hidden w-60 shrink-0 overflow-y-auto border-r border-sage-200 p-4 lg:block print:hidden dark:border-sage-800">

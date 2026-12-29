@@ -208,9 +208,24 @@ export function DocumentsPage() {
           )}
 
           <section>
-            <h2 className="text-base font-semibold text-sage-900 dark:text-sage-100">
-              Start something
-            </h2>
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+              <h2 className="text-base font-semibold text-sage-900 dark:text-sage-100">
+                Start something
+              </h2>
+              <div className="flex items-center gap-3">
+                <span className="text-xs text-sage-500 dark:text-sage-400">
+                  Supports .txt, .md, .docx and .csv up to 2 MB
+                </span>
+                <button
+                  type="button"
+                  disabled={busy !== null}
+                  onClick={() => fileInputRef.current?.click()}
+                  className={`${secondaryButton} shrink-0`}
+                >
+                  {busy === 'import' ? 'Importing…' : 'Import a file'}
+                </button>
+              </div>
+            </div>
             <div className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(12rem,1fr))] gap-4">
               {templates.map((template) => (
                 <button
@@ -228,19 +243,6 @@ export function DocumentsPage() {
                   </span>
                 </button>
               ))}
-              <button
-                type="button"
-                disabled={busy !== null}
-                onClick={() => fileInputRef.current?.click()}
-                className={`${startTile} border-dashed border-sage-400 dark:border-sage-600`}
-              >
-                <span className="font-medium text-sage-900 dark:text-sage-100">
-                  {busy === 'import' ? 'Importing…' : 'Import a file'}
-                </span>
-                <span className="text-xs text-sage-500 dark:text-sage-400">
-                  Supports .txt, .md, .docx and .csv up to 2 MB
-                </span>
-              </button>
               <input
                 ref={fileInputRef}
                 type="file"

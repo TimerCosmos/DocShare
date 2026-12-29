@@ -104,6 +104,26 @@
   padding-left: 1.5rem;
 }
 
+.doc-editor .tiptap ul[data-list-style='circle'],
+.doc-preview-page ul[data-list-style='circle'] {
+  list-style-type: circle;
+}
+
+.doc-editor .tiptap ul[data-list-style='square'],
+.doc-preview-page ul[data-list-style='square'] {
+  list-style-type: square;
+}
+
+.doc-editor .tiptap ol[data-list-style='lower-alpha'],
+.doc-preview-page ol[data-list-style='lower-alpha'] {
+  list-style-type: lower-alpha;
+}
+
+.doc-editor .tiptap ol[data-list-style='lower-roman'],
+.doc-preview-page ol[data-list-style='lower-roman'] {
+  list-style-type: lower-roman;
+}
+
 .doc-editor .tiptap li {
   margin-top: 0.25em;
 }
@@ -312,9 +332,11 @@
     min-height: 0;
   }
 
+  /* Colors picked by the author sit on spans, so they still print. */
   .doc-editor .tiptap,
-  .doc-editor .tiptap * {
+  .doc-editor .tiptap *:not(span) {
     color: #111 !important;
+    print-color-adjust: exact;
   }
 
   .doc-editor .tiptap pre,

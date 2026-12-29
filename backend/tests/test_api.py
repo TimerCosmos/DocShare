@@ -844,3 +844,48 @@ def test_older_databases_gain_the_sheet_columns(tmp_path: Path) -> None:
     with engine.connect() as conn:
         assert conn.scalar(text("SELECT kind FROM documents")) == "document"
     engine.dispose()
+
+
+def test_text_formatting_is_kept_and_other_styles_are_removed(login_as: Any) -> None:
+    alice = login_as("alice@demo.test")
+    html = (
+        '<p><span style="color: #b91c1c; font-size: 24px; position: fixed">Red</span></p>'
+        '<ul data-list-style="square"><li>One</li></ul>'
+        '<ol data-list-style="url(x)"><li>Two</li></ol>'
+        '<p style="color: red">Plain</p>'
+    )
+    saved = alice.post("/api/documents", json={"content_html": html}).json()["content_html"]
+    assert "color:#b91c1c" in saved.replace(": ", ":")
+    assert "font-size:24px" in saved.replace(": ", ":")
+    assert "position" not in saved
+    assert '<ul data-list-style="square">' in saved
+    assert "<ol><li>Two" in saved
+    assert "<p>Plain</p>" in saved
+
+
+def test_uploaded_fonts_follow_document_access(login_as: Any) -> None:
+    alice = login_as("alice@demo.test")
+    bob = login_as("bob@demo.test")
+    carol = login_as("carol@demo.test")
+    doc_id = alice.post("/api/documents", json={}).json()["id"]
+    alice.post(f"/api/documents/{doc_id}/shares", json={"email": "bob@demo.test", "role": "viewer"})
+    url = f"/api/documents/{doc_id}/fonts"
+    font_file = {"file": ("Brand_Sans-Bold.woff2", b"wOF2 test data", "font/woff2")}
+
+    created = alice.post(url, files=font_file)
+    assert created.status_code == 201
+    assert created.json()["name"] == "Brand Sans Bold"
+    font_url = f"{url}/{created.json()['id']}"
+
+    downloaded = bob.get(font_url)
+    assert downloaded.content == b"wOF2 test data"
+    assert downloaded.headers["content-type"] == "font/woff2"
+    assert carol.get(font_url).status_code == 404
+    assert bob.post(url, files=font_file).status_code == 403
+
+    assert alice.post(url, files=font_file).status_code == 409
+    not_a_font = {"file": ("evil.ttf", b"<html></html>", "font/ttf")}
+    assert alice.post(url, files=not_a_font).status_code == 400
+    too_big = {"file": ("big.woff2", b"wOF2" + b"0" * (2 * 1024 * 1024), "font/woff2")}
+    assert alice.post(url, files=too_big).status_code == 413
+    assert alice.delete(f"/api/documents/{doc_id}").status_code == 204

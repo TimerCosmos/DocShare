@@ -129,7 +129,7 @@ export function EditorShell({
           to="/"
           className="shrink-0 rounded-lg px-2 py-1.5 text-sm font-medium text-sage-600 hover:bg-sage-100 hover:text-sage-900 dark:text-sage-300 dark:hover:bg-sage-800 dark:hover:text-sage-50"
         >
-          ← Documents
+          ← Home
         </Link>
         {canEdit && isEditingTitle ? (
           <input

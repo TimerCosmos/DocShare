@@ -74,6 +74,11 @@ export interface DocumentUpdateInput {
   version: number
 }
 
+export interface DocumentFont {
+  id: string
+  name: string
+}
+
 export interface DocumentShare {
   user_id: number
   email: string
