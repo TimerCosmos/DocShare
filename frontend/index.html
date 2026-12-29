@@ -6,18 +6,7 @@
     <meta name="description" content="Write, import and share documents with your team." />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>DocShare</title>
-    <script>
-      (function () {
-        try {
-          var saved = localStorage.getItem('docshare.theme-preference');
-          var isDark =
-            saved === 'dark' ||
-            (saved !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
-          document.documentElement.classList.toggle('dark', isDark);
-          document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
-        } catch (e) {}
-      })();
-    </script>
+    <script src="/theme.js"></script>
   </head>
   <body class="bg-sage-50 text-sage-900 antialiased dark:bg-sage-950 dark:text-sage-100">
     <div id="root"></div>

@@ -16,10 +16,14 @@ from app.routes import (
     fonts,
     health,
     notifications,
+    presence,
     shares,
     versions,
 )
+from app.security_headers import SecurityHeadersMiddleware
+from app.services.login_limiter import LoginLimiter
 from app.services.notification_hub import NotificationHub
+from app.services.presence_service import PresenceBoard
 from app.services.seed_service import add_missing_columns, seed_initial_data
 
 
@@ -48,12 +52,17 @@ def create_app(database_url: str | None = None) -> FastAPI:
         yield
         engine.dispose()
 
-    application = FastAPI(title="DocShare API", lifespan=lifespan)
+    # The API explorer is a development tool. It also loads scripts that the live site blocks.
+    explorer = {"docs_url": None, "redoc_url": None} if settings.is_production else {}
+    application = FastAPI(title="DocShare API", lifespan=lifespan, **explorer)
+    application.state.login_limiter = LoginLimiter()
     application.state.settings = settings
     application.state.engine = engine
     application.state.session_factory = session_factory
     application.state.notification_hub = notification_hub
+    application.state.presence_board = PresenceBoard(notification_hub)
 
+    application.add_middleware(SecurityHeadersMiddleware, https_only=settings.cookie_secure)
     if settings.cors_origins:
         application.add_middleware(
             CORSMiddleware,
@@ -68,6 +77,7 @@ def create_app(database_url: str | None = None) -> FastAPI:
     application.include_router(documents.router, prefix="/api")
     application.include_router(comments.router, prefix="/api")
     application.include_router(fonts.router, prefix="/api")
+    application.include_router(presence.router, prefix="/api")
     application.include_router(shares.router, prefix="/api")
     application.include_router(notifications.router, prefix="/api")
     application.include_router(versions.router, prefix="/api")

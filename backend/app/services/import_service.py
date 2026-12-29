@@ -22,6 +22,8 @@ from app.sheet_limits import (
 )
 
 MAX_IMPORT_BYTES = 2 * 1024 * 1024  # 2 MB
+# A small .docx can unpack to gigabytes, which would use up the server's memory.
+MAX_UNPACKED_DOCX_BYTES = 30 * 1024 * 1024
 ALLOWED_EXTENSIONS: frozenset[str] = frozenset({".txt", ".md", ".docx", ".csv"})
 
 
@@ -82,6 +84,20 @@ def _csv_to_sheet(text: str) -> SheetData:
     return SheetData(rows=max(len(rows), DEFAULT_SHEET_ROWS), cells=cells)
 
 
+def _docx_to_html(data: bytes) -> str:
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            unpacked_size = sum(item.file_size for item in archive.infolist())
+        if unpacked_size <= MAX_UNPACKED_DOCX_BYTES:
+            return mammoth.convert_to_html(io.BytesIO(data)).value
+    except Exception as exc:  # A damaged file can fail in many ways inside the parser.
+        raise HTTPException(
+            status_code=400,
+            detail="Could not read the .docx file. Make sure it is a valid, uncorrupted Word document.",
+        ) from exc
+    raise HTTPException(status_code=413, detail="This .docx file is too large once unpacked.")
+
+
 def import_document(
     db: Session,
     owner: User,
@@ -116,13 +132,6 @@ def import_document(
         text = _decode_utf8(data, ".md")
         raw_html = markdown.markdown(text, extensions=["fenced_code"])
     else:
-        try:
-            result = mammoth.convert_to_html(io.BytesIO(data))
-            raw_html = result.value
-        except (zipfile.BadZipFile, KeyError, ValueError, OSError, Exception) as exc:
-            raise HTTPException(
-                status_code=400,
-                detail="Could not read the .docx file. Make sure it is a valid, uncorrupted Word document.",
-            ) from exc
+        raw_html = _docx_to_html(data)
 
     return create_document(db, owner, title=title, content_html=raw_html)

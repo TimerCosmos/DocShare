@@ -2,12 +2,14 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import type { Autosave } from '../hooks/useAutosave'
+import type { LiveDocument } from '../hooks/useLiveDocument'
 import { canComment, canEdit } from '../lib/roles'
 import type { DocumentDetail, DocumentKind } from '../types/api'
 import { AppHeader } from './AppHeader'
 import { primaryButton, secondaryButton } from './buttonStyles'
 import type { Annotations } from './CommentsTab'
 import { DeleteDocumentDialog } from './DeleteDocumentDialog'
+import { PeopleHere } from './PeopleHere'
 import { SaveStatusIndicator } from './SaveStatusIndicator'
 import { ShareDialog } from './ShareDialog'
 import { PanelButton, SidePanel } from './SidePanel'
@@ -16,6 +18,7 @@ import { UnsavedChangesGuard } from './UnsavedChangesGuard'
 interface EditorShellProps {
   doc: DocumentDetail
   autosave: Autosave
+  live: LiveDocument
   /** The user's current text, offered when someone else's save wins. */
   getPlainText: () => string
   renderExport: (title: string) => ReactNode
@@ -34,6 +37,7 @@ function normalizeTitle(raw: string, kind: DocumentKind): string {
 export function EditorShell({
   doc,
   autosave,
+  live,
   getPlainText,
   renderExport,
   annotations,
@@ -58,6 +62,9 @@ export function EditorShell({
   const [shareOpen, setShareOpen] = useState(false)
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false)
   const titleInputRef = useRef<HTMLInputElement | null>(null)
+
+  // Someone else renamed the file.
+  useEffect(() => setTitle(live.title), [live.title])
 
   useEffect(() => {
     document.title = `${normalizeTitle(title, doc.kind)} — DocShare`
@@ -116,6 +123,7 @@ export function EditorShell({
         compact
         actions={
           <>
+            <PeopleHere people={live.people} />
             {renderExport(title)}
             {canManageShares && (
               <button type="button" onClick={() => setShareOpen(true)} className={primaryButton}>

@@ -3,10 +3,11 @@ from uuid import UUID
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
-from app.dependencies import get_current_user, get_db
+from app.dependencies import get_current_user, get_db, get_presence_board
 from app.models import DocumentVersion, User
 from app.schemas import RestoreRequest, RestoreResponse, VersionDetailOut, VersionOut
 from app.services import version_service
+from app.services.presence_service import PresenceBoard
 from app.timestamps import as_utc
 
 router = APIRouter(prefix="/documents/{document_id}/versions", tags=["versions"])
@@ -58,6 +59,7 @@ def restore_version(
     payload: RestoreRequest,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
+    board: PresenceBoard = Depends(get_presence_board),
 ) -> RestoreResponse:
     document, _ = version_service.restore_version(
         db,
@@ -66,4 +68,5 @@ def restore_version(
         current_user,
         current_version=payload.version,
     )
+    board.announce_save(document.id, document.version)
     return RestoreResponse(version=document.version)

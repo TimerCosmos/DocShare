@@ -4,6 +4,7 @@ import { Plugin, PluginKey } from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import type { Comment } from '../types/api'
 import { endOfLine } from './lines'
+import { REMOTE_CHANGE } from './peerCarets'
 
 export interface TextRange {
   from: number
@@ -172,7 +173,9 @@ export const CommentMarks = Extension.create<{ onSelect: (commentId: string) => 
             const { doc, mapping } = transaction
             const moved = state.tracked.map(mapping, doc)
             const next = update ?? state.update
-            const tracked = update ? track(doc, moved, next.comments) : moved
+            // Someone else's change can replace the text around a comment, so look for it again.
+            const mustFind = update || transaction.getMeta(REMOTE_CHANGE)
+            const tracked = mustFind ? track(doc, moved, next.comments) : moved
             return { tracked, drawn: draw(doc, tracked, next, onSelect), update: next }
           },
         },

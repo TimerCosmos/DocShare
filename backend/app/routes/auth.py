@@ -1,14 +1,22 @@
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
 
 from app.config import Settings
-from app.dependencies import get_current_auth, get_current_user, get_db, get_settings
+from app.dependencies import (
+    get_client_address,
+    get_current_auth,
+    get_current_user,
+    get_db,
+    get_login_limiter,
+    get_settings,
+)
 from app.models import User, UserSession
 from app.schemas import AuthSessionResponse, LoginRequest, RegisterRequest, UserOut
 from app.services import auth_service, share_service
 from app.services.auth_service import CSRF_COOKIE_NAME, SESSION_COOKIE_NAME
+from app.services.login_limiter import LoginLimiter
 
 router = APIRouter(tags=["auth"])
 
@@ -92,15 +100,24 @@ def register(
 def login(
     payload: LoginRequest,
     response: Response,
+    address: str = Depends(get_client_address),
+    limiter: LoginLimiter = Depends(get_login_limiter),
     db: Session = Depends(get_db),
     settings: Settings = Depends(get_settings),
 ) -> AuthSessionResponse:
-    session_token, user, session = auth_service.login_with_password(
-        db,
-        email=payload.email,
-        password=payload.password,
-        settings=settings,
-    )
+    email = payload.email.strip().lower()
+    limiter.check(address, email)
+    try:
+        session_token, user, session = auth_service.login_with_password(
+            db,
+            email=email,
+            password=payload.password,
+            settings=settings,
+        )
+    except HTTPException:
+        limiter.record_failure(address, email)
+        raise
+    limiter.clear(address, email)
     _set_auth_cookies(
         response,
         session_token=session_token,

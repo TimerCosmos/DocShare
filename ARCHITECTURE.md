@@ -4,15 +4,37 @@ DocShare is a small collaborative editor for documents and sheets. This note exp
 
 ## Shape of the system
 
-```text
-Browser: React, TypeScript, Tiptap
-   |  JSON over HTTPS, and one event stream per tab
-FastAPI: routes -> services -> SQLAlchemy models
-   |
-PostgreSQL on Neon in production, SQLite locally and in tests
+```mermaid
+flowchart LR
+  B["Browser<br/>React, Tiptap"] -->|"JSON over HTTPS"| A
+  A -->|"live events (SSE)"| B
+  subgraph CR["Cloud Run: one container"]
+    A["FastAPI"]
+    S["Built frontend files"]
+  end
+  A --> D[("PostgreSQL on Neon")]
+  K["Secret Manager"] -->|"database URL, signing key"| A
+  G["GitHub Actions<br/>tests, then deploys"] --> CR
 ```
 
-One container serves both the API and the built frontend, so there is one URL, no cross-origin setup in production, and one thing to deploy. Routes only translate HTTP. The rules live in `backend/app/services`.
+One container serves both the API and the built frontend, so there is one URL, no cross-origin setup in production, and one thing to deploy. Locally and in tests, SQLite replaces PostgreSQL.
+
+## The path of a request
+
+```mermaid
+flowchart TD
+  R["Request"] --> H["Routes<br/>read input, shape the response"]
+  H --> V["Pydantic schemas<br/>check types, lengths, formats"]
+  H --> U["get_current_user<br/>session cookie and CSRF token"]
+  V --> X
+  U --> X["Services<br/>all the rules"]
+  X --> P["get_accessible_document<br/>may this person do this?"]
+  P --> M["SQLAlchemy models"]
+  M --> D[("Database")]
+  X --> N["Live events<br/>to people with access"]
+```
+
+Routes only translate HTTP. The rules live in `backend/app/services` and do not know about cookies or JSON. Database sessions, settings and the signed-in user are passed in through FastAPI dependencies, so the tests run the same code against a temporary database.
 
 ## What was prioritized
 
@@ -42,15 +64,89 @@ One container serves both the API and the built frontend, so there is one URL, n
 
 **Sheets are plain data.** Only filled cells are stored, as typed. Formulas are parsed by a small evaluator in the browser and are never run as code. The grid is limited to 26 columns and 500 rows.
 
-**Live updates use server-sent events.** They are one-way and reconnect by themselves, which is enough for notifications and comments. Subscribers are kept in memory, so Cloud Run is limited to one instance. More instances would need a shared channel such as Postgres `LISTEN/NOTIFY` or Redis.
+**Live updates use server-sent events.** They are one-way and reconnect by themselves, which is enough for notifications, comments, and showing who is in a file. The list of people comes from open connections, so a closed tab disappears without timers or database writes. Subscribers are kept in memory, so Cloud Run is limited to one instance. More instances would need a shared channel such as Postgres `LISTEN/NOTIFY` or Redis.
+
+## Saving with two people in a file
+
+```mermaid
+sequenceDiagram
+  participant A as Alice
+  participant S as Server
+  participant B as Bob
+  A->>S: Save, based on version 4
+  S->>S: Update only if the version is still 4
+  S-->>A: Saved as version 5
+  S-->>B: Event: version 5 is available
+  alt Bob has nothing unsaved
+    B->>S: Load version 5
+    S-->>B: Only the changed part is replaced on screen
+  else Bob is in the middle of an edit
+    B->>S: Save, based on version 4
+    S-->>B: 409, nothing overwritten
+    B->>B: Copy my version, or reload
+  end
+```
+
+## Signing in
+
+```mermaid
+sequenceDiagram
+  participant B as Browser
+  participant S as Server
+  participant D as Database
+  B->>S: Email and password
+  S->>S: Stop after 10 failures in 15 minutes
+  S->>D: Find the user
+  S->>S: Check the scrypt hash, also for unknown emails
+  S->>D: Store a session
+  S-->>B: Signed HttpOnly cookie and a CSRF token
+  B->>S: Later change, with cookie and X-CSRF-Token header
+  S->>D: Is the session still valid?
+  S-->>B: Result, or 401 or 403
+```
+
+The cookie holds a signed JWT that only points to a session in the database. That costs one lookup per request, and in return signing out works immediately, even for a stolen cookie. Scripts cannot read the cookie.
+
+## Data model
+
+```mermaid
+erDiagram
+  USER ||--o{ SESSION : "signs in with"
+  USER ||--o{ DOCUMENT : owns
+  DOCUMENT ||--o{ SHARE : "is shared through"
+  USER ||--o{ SHARE : "gets access from"
+  DOCUMENT ||--o{ VERSION : keeps
+  DOCUMENT ||--o{ COMMENT : has
+  COMMENT ||--o{ COMMENT : "has replies"
+  DOCUMENT ||--o{ FONT : uses
+  USER ||--o{ NOTIFICATION : receives
+```
+
+A sheet is a document of another kind, so sharing, comments, history and saving are written once and work for both. Deleting a document removes everything that belongs to it.
+
+## Security
+
+| Risk | What stops it |
+| --- | --- |
+| Reading or changing someone else's document | One access check used by every document route, with tests for each role |
+| Stolen database | Passwords stored as salted scrypt hashes |
+| Guessing passwords | 10 failures per address and email, then a 15-minute wait |
+| Harmful HTML in a document or upload | Allow-list cleaning on the server, and a content policy that blocks inline scripts |
+| Requests forged by another site | A CSRF token checked against the session, and `SameSite` cookies |
+| SQL injection | All queries go through SQLAlchemy with bound values |
+| Harmful uploads | Limits on type, size and unpacked size. Fonts are recognized by their first bytes |
+| Leaked secrets | Kept in Secret Manager and a git-ignored `.env`. Production refuses to start with a weak signing key |
+| Takeover of the container | The app runs without root rights, and test tools are not installed |
+
+Known gaps: email addresses are not verified, there is no password reset, and any signed-in user can find others by name or email in the sharing dialog. Demo passwords are public on purpose.
 
 ## Deliberately left out
 
-- **Simultaneous typing in one document.** It needs a conflict-free data type such as Yjs and a different storage model. Version checks protect people from overwriting each other in the meantime.
-- **Email invitations, password reset and login rate limiting.** Needed for real users, not for a review with demo accounts.
+- **Merging edits made in the same second.** People see each other and receive each save, but two unsaved edits are not merged. That needs a conflict-free data type such as Yjs and a different storage model. Version checks prevent overwriting in the meantime.
+- **Email invitations and password reset.** Needed for real users, not for a review with demo accounts.
 - **Migrations with Alembic.** Tables are created at startup, and a small function adds the columns introduced later. This should be replaced before the schema grows.
 - **Images in documents,** including images inside imported `.docx` files.
 
 ## Testing
 
-Backend tests cover access rules, version conflicts, HTML cleaning, imports, comments, history and sheets. Browser tests run the production build and cover what only shows up there: failed saves, large documents, tab-close warnings, two people commenting at once, and restoring a version. Both run in GitHub Actions before each deployment.
+Backend tests cover access rules, version conflicts, HTML cleaning, imports, comments, history and sheets. Browser tests run the production build and cover what only shows up there: failed saves, large documents, tab-close warnings, two people editing and commenting at once, and restoring a version. Both run in GitHub Actions before each deployment.

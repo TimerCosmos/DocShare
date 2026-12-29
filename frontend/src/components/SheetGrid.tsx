@@ -12,6 +12,7 @@ import {
 import { SheetCalculator, type CellValue } from '../lib/formulas'
 import {
   cellName,
+  cellPosition,
   COLUMN_COUNT,
   columnName,
   MAX_CELL_LENGTH,
@@ -19,6 +20,7 @@ import {
   writeCells,
   type CellPosition,
 } from '../lib/sheet'
+import { personColor, type PersonHere } from '../lib/liveEvents'
 import type { Comment, CommentKind, SheetData } from '../types/api'
 
 interface SheetGridProps {
@@ -28,6 +30,8 @@ interface SheetGridProps {
   onSelectedChange: Dispatch<SetStateAction<CellPosition>>
   /** Open comments by cell name. Each kind has its own corner mark. */
   commentsByCell: ReadonlyMap<string, Comment[]>
+  /** Other people who have the sheet open. */
+  people: PersonHere[]
   onChange: (sheet: SheetData) => void
 }
 
@@ -54,6 +58,7 @@ export function SheetGrid({
   selected,
   onSelectedChange: setSelected,
   commentsByCell,
+  people,
   onChange,
 }: SheetGridProps) {
   const [draft, setDraftState] = useState<Draft | null>(null)
@@ -65,6 +70,15 @@ export function SheetGrid({
     draftRef.current = next
     setDraftState(next)
   }
+
+  const peopleByRow = useMemo(() => {
+    const byRow = new Map<number, PersonHere[]>()
+    for (const person of people) {
+      const row = cellPosition(person.position)?.row
+      if (row !== undefined) byRow.set(row, [...(byRow.get(row) ?? []), person])
+    }
+    return byRow
+  }, [people])
 
   const calculator = useMemo(() => new SheetCalculator(sheet.cells), [sheet.cells])
   const selectedName = cellName(selected)
@@ -204,6 +218,7 @@ export function SheetGrid({
                 row={row}
                 calculator={calculator}
                 commentsByCell={commentsByCell}
+                people={peopleByRow.get(row)}
                 selectedColumn={selected.row === row ? selected.column : null}
                 draft={selected.row === row ? draft : null}
                 onSelect={(column) => {
@@ -229,6 +244,7 @@ interface SheetRowProps {
   row: number
   calculator: SheetCalculator
   commentsByCell: ReadonlyMap<string, Comment[]>
+  people: PersonHere[] | undefined
   selectedColumn: number | null
   draft: Draft | null
   onSelect: (column: number) => void
@@ -265,6 +281,23 @@ function CornerMarks({ comments = [] }: { comments?: Comment[] }) {
   ))
 }
 
+function CellPerson({ person }: { person: PersonHere }) {
+  const color = personColor(person.user_id)
+  return (
+    <span
+      style={{ borderColor: color }}
+      className="pointer-events-none absolute inset-0 border-2 print:hidden"
+    >
+      <span
+        style={{ backgroundColor: color }}
+        className="absolute bottom-0 left-0 max-w-20 truncate px-1 text-[0.625rem] leading-3.5 font-medium text-white"
+      >
+        {person.name}
+      </span>
+    </span>
+  )
+}
+
 function displayStyle(value: CellValue): string {
   if (typeof value === 'number') return 'text-right tabular-nums'
   return /^#[A-Z/0-9]+[!?]$/.test(value) ? 'text-red-600 dark:text-red-400' : ''
@@ -275,6 +308,7 @@ const SheetRow = memo(
     row,
     calculator,
     commentsByCell,
+    people,
     selectedColumn,
     draft,
     onSelect,
@@ -292,6 +326,7 @@ const SheetRow = memo(
           const name = cellName({ row, column })
           const isSelected = selectedColumn === column
           const value = calculator.display(name)
+          const peopleOnCell = people?.filter((person) => person.position === name)
           return (
             <td
               key={column}
@@ -325,6 +360,9 @@ const SheetRow = memo(
                 (isSelected && draft?.text) || value
               )}
               <CornerMarks comments={commentsByCell.get(name)} />
+              {peopleOnCell?.map((person) => (
+                <CellPerson key={person.user_id} person={person} />
+              ))}
             </td>
           )
         })}
@@ -335,6 +373,7 @@ const SheetRow = memo(
   (before, after) =>
     before.calculator === after.calculator &&
     before.commentsByCell === after.commentsByCell &&
+    before.people === after.people &&
     before.selectedColumn === null &&
     after.selectedColumn === null,
 )

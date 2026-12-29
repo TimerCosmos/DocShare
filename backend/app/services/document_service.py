@@ -10,6 +10,8 @@ from app.schemas import DocumentKind, DocumentRole, ShareRole, SheetData
 from app.services.sanitization import normalize_title, sanitize_html
 from app.services.snapshot_service import record_version
 
+MAX_CONTENT_LENGTH = 4_000_000
+
 RequiredPermission = Literal["read", "comment", "edit", "manage_shares", "delete"]
 
 _ROLE_PERMISSIONS: dict[DocumentRole, frozenset[RequiredPermission]] = {
@@ -127,6 +129,12 @@ def _check_content_matches_kind(
         raise HTTPException(status_code=400, detail="A document cannot hold sheet cells.")
 
 
+def _clean_content(content_html: str | None) -> str:
+    if content_html and len(content_html) > MAX_CONTENT_LENGTH:
+        raise HTTPException(status_code=413, detail="This document is too long to save.")
+    return sanitize_html(content_html)
+
+
 def create_document(
     db: Session,
     owner: User,
@@ -144,7 +152,7 @@ def create_document(
         owner_id=owner.id,
         kind=kind,
         title=normalize_title(title, kind),
-        content_html=sanitize_html(content_html),
+        content_html=_clean_content(content_html),
         sheet_data=sheet_data.model_dump() if sheet_data else None,
         version=1,
         created_at=now,
@@ -193,7 +201,7 @@ def update_document(
     if sheet_data is not None:
         values["sheet_data"] = sheet_data.model_dump()
     if content_provided:
-        values["content_html"] = sanitize_html(content_html)
+        values["content_html"] = _clean_content(content_html)
 
     stmt = (
         update(Document)

@@ -7,6 +7,7 @@ from typing import Any
 class Subscriber:
     loop: asyncio.AbstractEventLoop
     queue: asyncio.Queue[tuple[str, dict[str, Any]]]
+    client_id: str | None = None
 
 
 class NotificationHub:
@@ -15,9 +16,11 @@ class NotificationHub:
     def __init__(self) -> None:
         self._subscribers: dict[int, set[Subscriber]] = {}
 
-    def subscribe(self, user_id: int) -> Subscriber:
+    def subscribe(self, user_id: int, client_id: str | None = None) -> Subscriber:
         loop = asyncio.get_running_loop()
-        subscriber = Subscriber(loop=loop, queue=asyncio.Queue(maxsize=100))
+        subscriber = Subscriber(
+            loop=loop, queue=asyncio.Queue(maxsize=100), client_id=client_id
+        )
         self._subscribers.setdefault(user_id, set()).add(subscriber)
         return subscriber
 
@@ -28,6 +31,9 @@ class NotificationHub:
         bucket.discard(subscriber)
         if not bucket:
             self._subscribers.pop(user_id, None)
+
+    def has_client(self, user_id: int, client_id: str) -> bool:
+        return any(item.client_id == client_id for item in list(self._subscribers.get(user_id, ())))
 
     def publish(
         self,

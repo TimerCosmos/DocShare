@@ -13,6 +13,7 @@ import { useComments } from '../hooks/useComments'
 import { useSidePanel } from '../hooks/useSidePanel'
 import { useDocumentFonts } from '../hooks/useDocumentFonts'
 import { useAutosave } from '../hooks/useAutosave'
+import { useLiveDocument } from '../hooks/useLiveDocument'
 import {
   CommentMarks,
   commentRange,
@@ -23,6 +24,7 @@ import {
 import { downloadText } from '../lib/download'
 import { toMarkdown } from '../lib/exportMarkdown'
 import { ListStyle } from '../lib/listStyle'
+import { applyRemoteContent, PeerCarets, showPeers } from '../lib/peerCarets'
 import { canEdit } from '../lib/roles'
 import type { Comment, DocumentDetail } from '../types/api'
 import { CommentHoverCard } from './CommentHoverCard'
@@ -78,6 +80,7 @@ export function TextEditor({ doc, onReloadRequested }: FileEditorProps) {
       FontSize,
       ListStyle,
       CommentMarks.configure({ onSelect: handleAvatarClick }),
+      PeerCarets,
     ],
     [mayEdit, handleAvatarClick],
   )
@@ -94,6 +97,33 @@ export function TextEditor({ doc, onReloadRequested }: FileEditorProps) {
       autosave.update({ content: activeEditor.getHTML() })
     },
   })
+
+  const live = useLiveDocument(doc, autosave, (latest) => {
+    if (!editor) return latest.content_html
+    applyRemoteContent(editor, latest.content_html || '<p></p>')
+    return editor.getHTML()
+  })
+  const { people, reportPosition } = live
+
+  useEffect(() => {
+    if (editor) showPeers(editor, people)
+  }, [editor, people])
+
+  // From the first click onwards, tell the others where this user is.
+  useEffect(() => {
+    if (!editor || !mayEdit) return
+    let hasStarted = false
+    const report = () => {
+      hasStarted ||= editor.isFocused
+      if (hasStarted) reportPosition(String(editor.state.selection.head))
+    }
+    editor.on('focus', report)
+    editor.on('transaction', report)
+    return () => {
+      editor.off('focus', report)
+      editor.off('transaction', report)
+    }
+  }, [editor, mayEdit, reportPosition])
 
   const selection = useEditorState({
     editor,
@@ -176,6 +206,7 @@ export function TextEditor({ doc, onReloadRequested }: FileEditorProps) {
     <EditorShell
       doc={doc}
       autosave={autosave}
+      live={live}
       getPlainText={() => editor?.getText() ?? ''}
       annotations={annotations}
       details={<DocumentDetails editor={editor} doc={doc} />}

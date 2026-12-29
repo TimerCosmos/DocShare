@@ -27,6 +27,8 @@ export interface Autosave {
   update: (change: Partial<Draft>) => void
   /** Replaces the clean baseline without counting it as an edit. */
   setBaseline: (change: Partial<Draft>) => void
+  /** Continues from a version that someone else saved. Only for a draft without changes. */
+  rebase: (version: number, saved: Draft) => void
   /** Saves now. Resolves to true once nothing is left to save. */
   flush: () => Promise<boolean>
   hasUnsavedChanges: () => boolean
@@ -129,6 +131,12 @@ export function useAutosave({
     draftRef.current = { ...draftRef.current, ...change }
   }, [])
 
+  const rebase = useCallback((version: number, saved: Draft) => {
+    versionRef.current = version
+    savedRef.current = saved
+    draftRef.current = saved
+  }, [])
+
   const currentVersion = useCallback(() => versionRef.current, [])
 
   const discard = useCallback(() => {
@@ -151,5 +159,15 @@ export function useAutosave({
 
   useEffect(() => clearTimer, [clearTimer])
 
-  return { status, errorDetail, update, setBaseline, flush, hasUnsavedChanges, currentVersion, discard }
+  return {
+    status,
+    errorDetail,
+    update,
+    setBaseline,
+    rebase,
+    flush,
+    hasUnsavedChanges,
+    currentVersion,
+    discard,
+  }
 }
