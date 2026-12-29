@@ -1,0 +1,85 @@
+import html
+import io
+from pathlib import Path
+import re
+import zipfile
+
+from fastapi import HTTPException
+import mammoth
+import markdown
+from sqlalchemy.orm import Session
+
+from app.models import Document, User
+from app.services.document_service import create_document
+
+MAX_IMPORT_BYTES = 2 * 1024 * 1024  # 2 MB
+ALLOWED_EXTENSIONS: frozenset[str] = frozenset({".txt", ".md", ".docx"})
+
+
+def _text_to_html(text: str) -> str:
+    stripped = text.strip()
+    if not stripped:
+        return ""
+    paragraphs = re.split(r"\r?\n\s*\r?\n", stripped)
+    rendered: list[str] = []
+    for paragraph in paragraphs:
+        escaped_lines = [html.escape(line) for line in paragraph.splitlines()]
+        rendered.append(f"<p>{'<br>'.join(escaped_lines)}</p>")
+    return "".join(rendered)
+
+
+def _decode_utf8(data: bytes, label: str) -> str:
+    if b"\x00" in data:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Could not read the {label} file. The file appears to be binary or corrupted.",
+        )
+    try:
+        return data.decode("utf-8-sig")
+    except UnicodeDecodeError as exc:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Could not read the {label} file. Please upload a valid UTF-8 file.",
+        ) from exc
+
+
+def import_document(
+    db: Session,
+    owner: User,
+    *,
+    filename: str | None,
+    data: bytes,
+) -> Document:
+    safe_name = filename or ""
+    extension = Path(safe_name).suffix.lower()
+
+    if extension not in ALLOWED_EXTENSIONS:
+        raise HTTPException(
+            status_code=400,
+            detail="Unsupported file type. Please upload a .txt, .md, or .docx file.",
+        )
+
+    if len(data) > MAX_IMPORT_BYTES:
+        raise HTTPException(
+            status_code=413,
+            detail="File is too large. Maximum allowed size is 2 MB.",
+        )
+
+    if extension == ".txt":
+        text = _decode_utf8(data, ".txt")
+        raw_html = _text_to_html(text)
+    elif extension == ".md":
+        text = _decode_utf8(data, ".md")
+        raw_html = markdown.markdown(text, extensions=["fenced_code"])
+    else:
+        try:
+            result = mammoth.convert_to_html(io.BytesIO(data))
+            raw_html = result.value
+        except (zipfile.BadZipFile, KeyError, ValueError, OSError, Exception) as exc:
+            raise HTTPException(
+                status_code=400,
+                detail="Could not read the .docx file. Make sure it is a valid, uncorrupted Word document.",
+            ) from exc
+
+    title = Path(safe_name).stem
+    return create_document(db, owner, title=title, content_html=raw_html)
