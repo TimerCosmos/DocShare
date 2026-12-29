@@ -1,0 +1,199 @@
+# DocShare
+
+A lightweight collaborative document editor inspired by Google Docs, built with **FastAPI**, **SQLAlchemy 2**, **React**, **TypeScript**, **Tailwind CSS**, and **Tiptap 3**.
+
+## Features
+
+- **Secure authentication**: Email + password **Sign Up**, **Sign In**, and **Sign Out** with memory-hard `scrypt` password hashing, password strength validation, `HttpOnly` + `SameSite=Lax` signed session cookies, server-side session revocation (`user_sessions` table), and session-bound `X-CSRF-Token` CSRF protection on all state-changing requests.
+- **Document management**: Separate **My documents** and **Shared with me** lists (newest first), document creation, inline click-to-rename, and owner-only deletion.
+- **Rich text editor**: Page-like Tiptap 3 editor with reactive toolbar controls (Bold, Italic, Underline, H1, H2, H3, Bulleted list, Numbered list, Undo, Redo).
+- **Autosave & conflict safety**: Single-flight autosave 1 second after typing stops, leave-page flush + tab-close warning, atomic SQL version checks (`409 Conflict` stops saving and offers **Reload** and **Copy my version**).
+- **Sharing & access control**: Single shared access helper across all document endpoints (`404` for no access, `403` for non-owner share/delete actions), inline share dialog with add/remove collaborators.
+- **File import**: Import `.txt`, `.md`, and `.docx` files up to 2 MB, sanitized through `nh3` on every save and import.
+
+---
+
+## Demo Accounts
+
+On startup, tables are created automatically (`Base.metadata.create_all`) and three demo users plus one welcome document (owned by Alice, shared with Bob) are seeded if missing. You can also create new accounts from the **Create account** tab on `/login` (or `/register`).
+
+Default password for all seeded demo accounts: `DemoPass123` (configurable via `DEMO_USER_PASSWORD`).
+
+| Name | Email | Initial Documents |
+| --- | --- | --- |
+| Alice | `alice@demo.test` | Owns **Welcome to DocShare** |
+| Bob | `bob@demo.test` | Editor on **Welcome to DocShare** (shared by Alice) |
+| Carol | `carol@demo.test` | None |
+
+---
+
+## Security Architecture
+
+- **Password storage**: Unique 16-byte random salt + memory-hard `hashlib.scrypt` (`n=16384, r=8, p=1`), verified in constant time with `hmac.compare_digest`. Unknown login emails still execute a dummy `scrypt` verification and return the same generic `401 Invalid email or password.` response to prevent timing and account-enumeration leaks.
+- **Password strength**: New accounts require 8–128 characters including at least one uppercase letter, one lowercase letter, and one digit.
+- **Session cookies & revocation**: Sessions are stored in `user_sessions` and referenced by a signed JWT (`jti`) inside an `HttpOnly`, `SameSite=Lax` cookie (`docshare_session`). Nothing is stored in `localStorage`. Clicking **Sign out** calls `POST /api/logout`, marks the session revoked in the database, and clears auth cookies so replaying a captured cookie returns `401`.
+- **CSRF protection**: Every authenticated `POST`, `PUT`, `PATCH`, and `DELETE` request (including `/api/logout`) requires an `X-CSRF-Token` header matching both the `docshare_csrf` cookie and the server-side `user_sessions.csrf_token` value.
+
+---
+
+## Local Setup
+
+### Prerequisites
+
+- Python 3.12+
+- Node.js 20+ and npm
+
+### 1. Configure environment (optional)
+
+Copy `.env.example` to `.env` if you want to customize settings locally. With no `.env`, the backend defaults to a local SQLite database (`backend/docshare.db`) and accepts CORS requests from `http://localhost:5173`.
+
+```bash
+cp .env.example .env
+```
+
+### 2. Run the backend
+
+```bash
+cd backend
+python -m venv .venv
+
+# Windows (PowerShell)
+.\.venv\Scripts\Activate.ps1
+# macOS / Linux
+# source .venv/bin/activate
+
+pip install -r requirements.txt
+uvicorn app.main:app --reload --port 8000
+```
+
+The API will be available at `http://localhost:8000/api/health`.
+
+### 3. Run the frontend
+
+In a second terminal:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Open `http://localhost:5173` in your browser. Vite proxies `/api/*` requests to `http://localhost:8000`.
+
+### Single-server production preview (without Docker)
+
+Build the frontend once and let FastAPI serve it directly with SPA fallback:
+
+```bash
+cd frontend
+npm run build
+
+cd ../backend
+uvicorn app.main:app --host 0.0.0.0 --port 8000
+```
+
+Open `http://localhost:8000`.
+
+---
+
+## Docker
+
+A multi-stage `Dockerfile` builds the React frontend and bundles it into a Python runtime image where FastAPI serves both `/api/*` and the SPA `index.html` fallback on `$PORT`.
+
+### Build
+
+```bash
+docker build -t docshare .
+```
+
+### Run with SQLite (quick test)
+
+```bash
+docker run --rm -p 8000:8000 \
+  -e PORT=8000 \
+  -e JWT_SECRET="replace-with-a-long-random-secret" \
+  docshare
+```
+
+### Run with PostgreSQL (HTTPS production)
+
+```bash
+docker run --rm -p 8000:8000 \
+  -e PORT=8000 \
+  -e COOKIE_SECURE=true \
+  -e DATABASE_URL="postgresql://user:password@host:5432/docshare" \
+  -e JWT_SECRET="replace-with-a-long-random-secret" \
+  docshare
+```
+
+`postgresql://` (and `postgres://`) URLs are automatically rewritten to `postgresql+psycopg://` for psycopg 3, with `pool_pre_ping=True`.
+
+---
+
+## Tests
+
+Backend integration tests run via `pytest` against an isolated temporary SQLite database per test:
+
+```bash
+cd backend
+pytest -v
+```
+
+Frontend type-checking and production build verification:
+
+```bash
+cd frontend
+npm run build
+```
+
+---
+
+## Environment Variables
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `DATABASE_URL` | `sqlite:///./docshare.db` | SQLAlchemy database URL. `postgresql://` is automatically rewritten to `postgresql+psycopg://`. |
+| `JWT_SECRET` | `dev-only-insecure-secret-change-me` | HMAC secret for signing session JWTs. Set a strong secret in production. |
+| `JWT_EXPIRE_HOURS` | `24` | Session lifetime in hours. |
+| `COOKIE_SECURE` | `false` | Set `true` in HTTPS production so session and CSRF cookies carry the `Secure` attribute. |
+| `DEMO_USER_PASSWORD` | `DemoPass123` | Password hashed for the three seeded demo accounts. |
+| `CORS_ORIGINS` | `http://localhost:5173` | Comma-separated list of allowed CORS origins for local dev. |
+| `STATIC_DIR` | Auto-detects `frontend/dist` | Directory containing built frontend assets served by FastAPI (set to `/app/static` in Docker). |
+| `PORT` | `8000` | Port Uvicorn listens on inside the Docker container. |
+
+---
+
+## Project Structure
+
+```text
+DocShare/
+├── Dockerfile
+├── .env.example
+├── .gitignore
+├── README.md
+├── backend/
+│   ├── pytest.ini
+│   ├── requirements.txt
+│   ├── app/
+│   │   ├── config.py          # Settings & postgresql:// -> postgresql+psycopg:// rewrite
+│   │   ├── database.py        # SQLAlchemy 2 engine (pool_pre_ping=True) & SQLite FK pragma
+│   │   ├── dependencies.py    # FastAPI DB, HttpOnly cookie session & CSRF dependencies
+│   │   ├── main.py            # App factory, lifespan (schema check + create_all + seed), SPA fallback
+│   │   ├── models.py          # User, UserSession, Document, DocumentShare ORM models
+│   │   ├── schemas.py         # Pydantic request/response schemas
+│   │   ├── routes/            # Thin route handlers (health, auth, documents, shares)
+│   │   └── services/          # Business logic (auth, password, documents, shares, import, sanitization, seed)
+│   └── tests/
+│       ├── conftest.py
+│       └── test_api.py
+└── frontend/
+    ├── vite.config.ts
+    └── src/
+        ├── api/client.ts      # Single typed API client with credentials & X-CSRF-Token
+        ├── types/api.ts       # Shared TypeScript API interfaces
+        ├── context/           # AuthContext (HttpOnly cookie session via /api/me)
+        ├── components/        # EditorToolbar, ShareDialog
+        └── pages/             # LoginPage (Sign in / Create account), DocumentsPage, EditorPage
+```
+#   D o c S h a r e  
+ 
