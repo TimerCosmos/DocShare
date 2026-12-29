@@ -1,17 +1,18 @@
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react'
-import { useEffect, useMemo } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import { BackgroundColor, Color, FontFamily, FontSize, TextStyle } from '@tiptap/extension-text-style'
 import StarterKit from '@tiptap/starter-kit'
 import { useComments } from '../hooks/useComments'
+import { useSidePanel } from '../hooks/useSidePanel'
 import { useDocumentFonts } from '../hooks/useDocumentFonts'
 import { useAutosave } from '../hooks/useAutosave'
 import {
-  CommentHighlights,
+  CommentMarks,
+  commentRange,
   findQuote,
-  highlightedRange,
-  showHighlights,
   textInRange,
-} from '../lib/commentHighlights'
+  updateMarks,
+} from '../lib/commentMarks'
 import { downloadText } from '../lib/download'
 import { toMarkdown } from '../lib/exportMarkdown'
 import { ListStyle } from '../lib/listStyle'
@@ -23,6 +24,7 @@ import { DocumentOutline } from './DocumentOutline'
 import { EditorShell } from './EditorShell'
 import { EditorToolbar } from './EditorToolbar'
 import { ExportMenu } from './ExportMenu'
+import { SelectionMenu } from './SelectionMenu'
 
 export interface FileEditorProps {
   doc: DocumentDetail
@@ -43,6 +45,16 @@ export function TextEditor({ doc, onReloadRequested }: FileEditorProps) {
   const fonts = useDocumentFonts(doc.id)
   const comments = useComments(doc.id)
   const { open: openComments, activeId, setActiveId } = comments
+  const panel = useSidePanel()
+  const { isOpen: isPanelOpen, open: openPanel } = panel
+
+  const handleAvatarClick = useCallback(
+    (commentId: string) => {
+      setActiveId(commentId)
+      openPanel('comment')
+    },
+    [openPanel, setActiveId],
+  )
 
   // Kept between renders, because Tiptap reconfigures itself whenever it is given a new list.
   const extensions = useMemo(
@@ -57,9 +69,9 @@ export function TextEditor({ doc, onReloadRequested }: FileEditorProps) {
       FontFamily,
       FontSize,
       ListStyle,
-      CommentHighlights.configure({ onSelect: setActiveId }),
+      CommentMarks.configure({ onSelect: handleAvatarClick }),
     ],
-    [mayEdit, setActiveId],
+    [mayEdit, handleAvatarClick],
   )
 
   const editor = useEditor({
@@ -75,29 +87,51 @@ export function TextEditor({ doc, onReloadRequested }: FileEditorProps) {
     },
   })
 
-  useEffect(() => {
-    if (editor) showHighlights(editor, { comments: openComments, activeId })
-  }, [editor, openComments, activeId])
-
   const selection = useEditorState({
     editor,
     selector: ({ editor: current }) => {
       if (!current) return null
       const { from, to } = current.state.selection
-      return { quote: textInRange(current.state.doc, { from, to }).trim(), from }
+      return { quote: textInRange(current.state.doc, { from, to }).trim(), from, to }
     },
   })
+  const selectedFrom = selection?.quote ? selection.from : null
+  const selectedTo = selection?.quote ? selection.to : null
+
+  // The highlight shows what a new comment is about, or where the opened comment belongs.
+  useEffect(() => {
+    if (!editor) return
+    let focus = null
+    if (isPanelOpen && selectedFrom !== null && selectedTo !== null) {
+      focus = { from: selectedFrom, to: selectedTo }
+    } else if (isPanelOpen && activeId) {
+      focus = { commentId: activeId }
+    }
+    updateMarks(editor, { comments: openComments, focus })
+  }, [editor, openComments, activeId, isPanelOpen, selectedFrom, selectedTo])
+
+  useEffect(() => {
+    if (!isPanelOpen) setActiveId(null)
+  }, [isPanelOpen, setActiveId])
+
+  // Opening a comment, or closing the panel, ends the selection for a new comment.
+  useEffect(() => {
+    if (editor && (activeId || !isPanelOpen)) {
+      editor.commands.setTextSelection(editor.state.selection.to)
+    }
+  }, [editor, activeId, isPanelOpen])
 
   function locate(comment: Comment) {
     if (!editor) return null
     return (
-      highlightedRange(editor, comment.id) ??
+      commentRange(editor, comment.id) ??
       findQuote(editor.state.doc, comment.quote, comment.anchor)
     )
   }
 
   const annotations: Annotations = {
     comments,
+    panel,
     target: {
       quote: selection?.quote.slice(0, 2000) ?? '',
       anchor: selection?.quote ? String(selection.from) : null,
@@ -156,6 +190,9 @@ export function TextEditor({ doc, onReloadRequested }: FileEditorProps) {
             }`}
           >
             <EditorContent editor={editor} />
+            {editor && !isPanelOpen && (
+              <SelectionMenu editor={editor} role={doc.current_user_role} onPick={openPanel} />
+            )}
           </div>
         </main>
       </div>

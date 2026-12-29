@@ -59,9 +59,10 @@ def set_comment_status(
     payload: CommentUpdateRequest,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
+    hub: NotificationHub = Depends(get_notification_hub),
 ) -> CommentOut:
     comment = comment_service.set_status(
-        db, document_id, comment_id, current_user, payload.status
+        db, document_id, comment_id, current_user, payload.status, hub=hub
     )
     return _to_comment_out(comment)
 
@@ -72,6 +73,7 @@ def delete_comment(
     comment_id: UUID,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
+    hub: NotificationHub = Depends(get_notification_hub),
 ) -> Response:
-    comment_service.delete_comment(db, document_id, comment_id, current_user)
+    comment_service.delete_comment(db, document_id, comment_id, current_user, hub=hub)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

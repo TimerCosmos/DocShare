@@ -1,6 +1,7 @@
 import { useMemo, useState, type KeyboardEvent } from 'react'
 import { useAutosave } from '../hooks/useAutosave'
 import { useComments } from '../hooks/useComments'
+import { useSidePanel } from '../hooks/useSidePanel'
 import { downloadText } from '../lib/download'
 import { canEdit } from '../lib/roles'
 import {
@@ -38,6 +39,7 @@ export function SheetEditor({ doc, onReloadRequested }: FileEditorProps) {
   const sheet = history.present
   const [selected, setSelected] = useState<CellPosition>({ row: 0, column: 0 })
   const comments = useComments(doc.id)
+  const panel = useSidePanel()
   const commentedCells = useMemo(
     () => new Set(comments.open.map((comment) => comment.anchor)),
     [comments.open],
@@ -88,6 +90,7 @@ export function SheetEditor({ doc, onReloadRequested }: FileEditorProps) {
   const selectedName = cellName(selected)
   const annotations: Annotations = {
     comments,
+    panel,
     target: {
       quote: sheet.cells[selectedName] ?? '',
       anchor: selectedName,

@@ -678,7 +678,8 @@ def test_notifications_created_on_share_role_update_and_read_flow(
         assert share_resp.status_code == 201
 
         async def _pull() -> dict[str, Any]:
-            return await asyncio.wait_for(subscriber.queue.get(), timeout=2.0)
+            _, payload = await asyncio.wait_for(subscriber.queue.get(), timeout=2.0)
+            return payload
 
         received_live.append(loop.run_until_complete(_pull()))
     finally:
@@ -987,3 +988,27 @@ def test_sheet_versions_restore_cells(login_as: Any) -> None:
     oldest = alice.get(f"{url}/versions").json()[-1]
     alice.post(f"{url}/versions/{oldest['id']}/restore", json={"version": 2})
     assert alice.get(url).json()["sheet_data"]["cells"] == {}
+
+
+def test_comments_are_announced_to_everyone_but_notes_are_not(
+    app_instance: FastAPI, login_as: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    alice = login_as("alice@demo.test")
+    bob = login_as("bob@demo.test")
+    doc_id = _shared_document(alice, "bob@demo.test", "viewer")
+    announced: list[int] = []
+
+    def record(user_id: int, payload: dict[str, Any], event: str = "notification") -> None:
+        if event == "comments_changed":
+            assert payload == {"document_id": doc_id}
+            announced.append(user_id)
+
+    monkeypatch.setattr(app_instance.state.notification_hub, "publish", record)
+    url = f"/api/documents/{doc_id}/comments"
+    alice.post(url, json={"body": "For all"})
+    assert sorted(announced) == [1, 2]
+
+    announced.clear()
+    bob.post(url, json={"kind": "note", "body": "For me"})
+    assert announced == [2]
+    assert [item["body"] for item in bob.get(url).json()] == ["For all", "For me"]

@@ -10,7 +10,7 @@ import type { Annotations } from './CommentsTab'
 import { DeleteDocumentDialog } from './DeleteDocumentDialog'
 import { SaveStatusIndicator } from './SaveStatusIndicator'
 import { ShareDialog } from './ShareDialog'
-import { SidePanel } from './SidePanel'
+import { PanelButton, SidePanel } from './SidePanel'
 import { UnsavedChangesGuard } from './UnsavedChangesGuard'
 
 interface EditorShellProps {
@@ -42,6 +42,7 @@ export function EditorShell({
   children,
 }: EditorShellProps) {
   const navigate = useNavigate()
+  const { panel } = annotations
   const { user } = useAuth()
 
   const role = doc.current_user_role
@@ -54,9 +55,6 @@ export function EditorShell({
   const [copiedConflict, setCopiedConflict] = useState(false)
   const [reloadingConflict, setReloadingConflict] = useState(false)
   const [reloadError, setReloadError] = useState<string | null>(null)
-  const [panelOpen, setPanelOpen] = useState(
-    () => doc.kind === 'document' && window.matchMedia('(min-width: 80rem)').matches,
-  )
   const [shareOpen, setShareOpen] = useState(false)
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false)
   const titleInputRef = useRef<HTMLInputElement | null>(null)
@@ -64,12 +62,6 @@ export function EditorShell({
   useEffect(() => {
     document.title = `${normalizeTitle(title, doc.kind)} — DocShare`
   }, [title, doc.kind])
-
-  // A click on a highlight opens the panel at its comment.
-  const { activeId } = annotations.comments
-  useEffect(() => {
-    if (activeId) setPanelOpen(true)
-  }, [activeId])
 
   useEffect(() => {
     if (isEditingTitle && titleInputRef.current) {
@@ -124,15 +116,6 @@ export function EditorShell({
         compact
         actions={
           <>
-            <button
-              type="button"
-              aria-expanded={panelOpen}
-              onClick={() => setPanelOpen((prev) => !prev)}
-              className={secondaryButton}
-            >
-              Comments
-              {annotations.comments.open.length > 0 && ` (${annotations.comments.open.length})`}
-            </button>
             {renderExport(title)}
             {canManageShares && (
               <button type="button" onClick={() => setShareOpen(true)} className={primaryButton}>
@@ -245,7 +228,7 @@ export function EditorShell({
 
       <div className="relative flex min-h-0 flex-1 print:block">
         <div className="flex min-w-0 flex-1 flex-col print:block">{children}</div>
-        {panelOpen && (
+        {panel.isOpen ? (
           <SidePanel
             doc={doc}
             autosave={autosave}
@@ -253,6 +236,8 @@ export function EditorShell({
             details={details}
             onReloadRequested={onReloadRequested}
           />
+        ) : (
+          <PanelButton count={annotations.comments.open.length} onClick={() => panel.open('comment')} />
         )}
       </div>
 

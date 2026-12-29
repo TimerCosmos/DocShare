@@ -5,7 +5,7 @@ import type { Comment, CommentCreateInput, CommentStatus } from '../types/api'
 
 export interface Comments {
   items: Comment[]
-  /** Threads that still need attention, which are also marked in the text. */
+  /** Threads that still need attention. Their authors are shown beside the text. */
   open: Comment[]
   loading: boolean
   error: string | null
@@ -18,7 +18,7 @@ export interface Comments {
 }
 
 export function useComments(documentId: string): Comments {
-  const { latestEventId } = useNotifications()
+  const { latestCommentEvent } = useNotifications()
   const [items, setItems] = useState<Comment[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -37,13 +37,17 @@ export function useComments(documentId: string): Comments {
     }
   }, [documentId])
 
-  // Loads at first, when a live notification arrives, and when the user comes back to the tab.
+  // Loads at first, and when the user comes back to the tab.
   useEffect(() => {
     void load()
     const handleFocus = () => void load()
     window.addEventListener('focus', handleFocus)
     return () => window.removeEventListener('focus', handleFocus)
-  }, [load, latestEventId])
+  }, [load])
+
+  useEffect(() => {
+    if (latestCommentEvent?.documentId === documentId) void load()
+  }, [documentId, latestCommentEvent, load])
 
   const run = useCallback(
     async (action: () => Promise<unknown>) => {

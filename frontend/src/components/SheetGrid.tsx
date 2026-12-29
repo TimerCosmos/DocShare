@@ -149,7 +149,7 @@ export function SheetGrid({
       <div className="flex shrink-0 items-center border-b border-sage-200 dark:border-sage-700">
         <span
           aria-live="polite"
-          className="w-14 shrink-0 border-r border-sage-200 py-2 text-center text-sm font-medium text-sage-700 dark:border-sage-700 dark:text-sage-200"
+          className="w-14 shrink-0 border-r border-sage-200 py-3.5 text-center text-sm font-medium text-sage-700 dark:border-sage-700 dark:text-sage-200"
         >
           {selectedName}
         </span>
@@ -163,7 +163,7 @@ export function SheetGrid({
           onChange={(event) => setDraft({ text: event.target.value, source: 'bar' })}
           onKeyDown={handleEditKeyDown}
           onBlur={commitDraft}
-          className="min-w-0 flex-1 bg-transparent px-3 py-2 font-mono text-sm text-sage-900 placeholder:font-sans placeholder:text-sage-500 focus:outline-none dark:text-sage-100 dark:placeholder:text-sage-400"
+          className="min-w-0 flex-1 bg-transparent py-3.5 pl-3 pr-24 font-mono text-sm text-sage-900 placeholder:font-sans placeholder:text-sage-500 focus:outline-none dark:text-sage-100 dark:placeholder:text-sage-400"
         />
       </div>
 

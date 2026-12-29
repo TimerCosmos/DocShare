@@ -87,7 +87,20 @@ def add_comment(
 
     if payload.kind != "note":
         _notify(db, document, comment, parent, user, hub)
+    _announce(document, comment, hub)
     return _get_comment(db, document, comment.id, user)
+
+
+def _announce(document: Document, comment: Comment, hub: NotificationHub | None) -> None:
+    """Have every open copy of the document reload its comments."""
+    if hub is None:
+        return
+    if comment.kind == "note":
+        user_ids = {comment.author_id}
+    else:
+        user_ids = {document.owner_id, *(share.user_id for share in document.shares)}
+    for user_id in user_ids:
+        hub.publish(user_id, {"document_id": str(document.id)}, event="comments_changed")
 
 
 def _notify(
@@ -132,6 +145,8 @@ def set_status(
     comment_id: UUID,
     user: User,
     status: CommentStatus,
+    *,
+    hub: NotificationHub | None = None,
 ) -> Comment:
     document = get_accessible_document(db, document_id, user)
     comment = _get_comment(db, document, comment_id, user)
@@ -153,13 +168,22 @@ def set_status(
     comment.status = status
     comment.closed_by = None if status == "open" else user
     db.commit()
+    _announce(document, comment, hub)
     return _get_comment(db, document, comment.id, user)
 
 
-def delete_comment(db: Session, document_id: UUID, comment_id: UUID, user: User) -> None:
+def delete_comment(
+    db: Session,
+    document_id: UUID,
+    comment_id: UUID,
+    user: User,
+    *,
+    hub: NotificationHub | None = None,
+) -> None:
     document, role = get_accessible_document_with_role(db, document_id, user)
     comment = _get_comment(db, document, comment_id, user)
     if comment.author_id != user.id and role != "owner":
         raise HTTPException(status_code=403, detail="You can only delete your own comments.")
     db.delete(comment)
     db.commit()
+    _announce(document, comment, hub)

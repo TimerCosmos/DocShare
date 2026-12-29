@@ -200,30 +200,45 @@
   color: var(--color-brand-300);
 }
 
-/* Commented text. These marks are drawn over the document and are not part of it. */
-.comment-highlight {
-  background-color: rgba(250, 190, 40, 0.28);
-  border-bottom: 2px solid rgba(217, 140, 20, 0.7);
+/* Who commented, drawn over the document. Neither this nor the highlight is part of it. */
+.comment-avatars {
+  display: inline-flex;
+  gap: 0.2rem;
+  margin-left: 0.6rem;
+  vertical-align: middle;
+  user-select: none;
+}
+
+.comment-avatar {
+  display: inline-flex;
+  width: 1.5rem;
+  height: 1.5rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  background-color: var(--color-amber-200);
+  color: var(--color-amber-950);
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  font-size: 0.75rem;
+  font-style: normal;
+  font-weight: 600;
+  line-height: 1;
   cursor: pointer;
 }
 
-.comment-highlight.comment-suggestion {
-  background-color: rgba(69, 176, 143, 0.22);
-  border-bottom-color: var(--color-brand-500);
+.comment-avatar:hover {
+  background-color: var(--color-amber-300);
 }
 
-.comment-highlight.comment-note {
-  background-color: rgba(138, 157, 151, 0.22);
-  border-bottom-style: dotted;
-  border-bottom-color: var(--color-sage-400);
+.comment-avatar.is-note {
+  border: 1px dashed var(--color-sage-400);
+  background-color: var(--color-sage-100);
+  color: var(--color-sage-700);
 }
 
-.comment-highlight.is-active {
-  background-color: rgba(250, 190, 40, 0.55);
-}
-
-.comment-highlight.comment-suggestion.is-active {
-  background-color: rgba(69, 176, 143, 0.45);
+/* Only for the comment being written or read. */
+.comment-highlight {
+  background-color: rgba(250, 190, 40, 0.4);
 }
 
 /* Miniature first-page hover preview typography */
@@ -347,7 +362,10 @@
 @media print {
   .comment-highlight {
     background: none !important;
-    border: 0 !important;
+  }
+
+  .comment-avatars {
+    display: none;
   }
 
   @page {

@@ -39,20 +39,35 @@ test('a commenter comments and suggests, and the owner sees it live and accepts'
   await openFromList(bob, id)
   await expect(bob.locator('.tiptap')).toHaveAttribute('contenteditable', 'false')
 
+  // The panel starts closed. Selecting text offers to comment on it.
+  await expect(bob.getByRole('tab', { name: 'Comments' })).toHaveCount(0)
   await selectWord(bob, 'teams')
-  await expect(bob.getByText('“teams”')).toBeVisible()
+  await bob.getByRole('button', { name: 'Comment', exact: true }).click()
+  await expect(bob.locator('.comment-highlight')).toHaveText('teams')
   await bob.getByRole('textbox', { name: 'Comment' }).fill('Is support ready?')
+  await expect(bob.locator('.comment-highlight')).toHaveText('teams')
   await bob.getByRole('button', { name: 'Send' }).click()
-  await expect(bob.locator('.comment-highlight.comment-comment')).toHaveText('teams')
+
+  // Then it closes again, leaving only the author's picture after the paragraph.
+  await expect(bob.getByRole('tab', { name: 'Comments' })).toHaveCount(0)
+  await expect(bob.locator('.comment-highlight')).toHaveCount(0)
+  await expect(bob.locator('.tiptap p').last().locator('.comment-avatar')).toHaveText('B')
 
   await selectWord(bob, 'fifty')
-  await bob.getByRole('button', { name: 'Suggest', exact: true }).first().click()
-  await bob.getByLabel('Replace with').fill('twenty')
-  await bob.locator('button[type=submit]').filter({ hasText: 'Suggest' }).click()
+  await bob.getByRole('button', { name: 'Suggest', exact: true }).click()
+  await bob.getByRole('button', { name: 'Send suggestion' }).click()
+  await expect(bob.getByRole('alert')).toContainText('still the same as the original')
+  await bob.getByLabel('Change it to').fill('twenty')
+  await bob.getByRole('button', { name: 'Send suggestion' }).click()
 
-  // Alice did nothing: both arrive through her live notifications.
-  await expect(page.getByText('Is support ready?')).toBeVisible()
-  await expect(page.locator('.comment-highlight.comment-suggestion')).toHaveText('fifty')
+  // Alice did nothing: both arrive live. The picture opens the comment.
+  await expect(page.getByRole('button', { name: 'Comments (2)' })).toBeVisible()
+  await selectWord(page, 'First')
+  await page.locator('.comment-avatar').click()
+  // With several comments by one person, the picture opens the newest.
+  await expect(page.locator('.comment-highlight')).toHaveText('fifty')
+  await page.getByText('Is support ready?').click()
+  await expect(page.locator('.comment-highlight')).toHaveText('teams')
 
   // Edits before the marked text move the mark along with it.
   await page.locator('.tiptap p').first().click()
@@ -64,14 +79,16 @@ test('a commenter comments and suggests, and the owner sees it live and accepts'
   await expect
     .poll(async () => (await readDocument(page, id)).content_html)
     .toBe('<p>New: First line.</p><p>We need <strong>twenty</strong> teams.</p>')
-  await expect(page.locator('.comment-highlight.comment-suggestion')).toHaveCount(0)
 
+  await expect(page.getByRole('button', { name: 'Accept' })).toHaveCount(0)
   await page.getByRole('button', { name: 'Reply' }).click()
   await page.getByLabel('Reply').fill('Yes, from Monday')
   await page.getByRole('button', { name: 'Send reply' }).click()
+  await bob.getByRole('button', { name: 'Comments (1)' }).click()
   await expect(bob.getByText('Yes, from Monday')).toBeVisible()
   await page.getByRole('button', { name: 'Resolve' }).click()
-  await expect(page.locator('.comment-highlight')).toHaveCount(0)
+  await expect(page.locator('.comment-avatar')).toHaveCount(0)
+  await expect(bob.locator('.comment-avatar')).toHaveCount(0)
 })
 
 test('an old version can be previewed and restored', async ({ page }) => {
@@ -85,6 +102,7 @@ test('an old version can be previewed and restored', async ({ page }) => {
     .poll(async () => (await readDocument(page, id)).content_html)
     .toBe('<p>Something else</p>')
 
+  await page.getByRole('button', { name: 'Comments', exact: true }).click()
   await page.getByRole('tab', { name: 'History' }).click()
   await page.getByRole('tabpanel').getByRole('button').last().click()
   await expect(page.getByRole('dialog')).toContainText('Original words')

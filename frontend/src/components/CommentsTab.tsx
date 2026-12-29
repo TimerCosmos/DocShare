@@ -1,12 +1,14 @@
 import { useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import type { Comments } from '../hooks/useComments'
-import type { Comment, DocumentRole } from '../types/api'
+import type { SidePanelState } from '../hooks/useSidePanel'
+import type { Comment, CommentCreateInput, DocumentRole } from '../types/api'
 import { CommentComposer, type CommentTarget } from './CommentComposer'
 import { CommentThread } from './CommentThread'
 
 export interface Annotations {
   comments: Comments
+  panel: SidePanelState
   target: CommentTarget
   /** Scrolls to the commented place. */
   reveal: (comment: Comment) => void
@@ -23,13 +25,19 @@ interface CommentsTabProps {
 
 export function CommentsTab({ role, annotations, onSave }: CommentsTabProps) {
   const { user } = useAuth()
-  const { comments, target, reveal, apply } = annotations
+  const { comments, panel, target, reveal, apply } = annotations
   const [showClosed, setShowClosed] = useState(false)
   const [applyError, setApplyError] = useState<string | null>(null)
 
   const threads = comments.items.filter((item) => item.parent_id === null)
   const closedCount = threads.filter((item) => item.status !== 'open').length
   const visible = threads.filter((item) => showClosed || item.status === 'open').reverse()
+
+  async function send(input: CommentCreateInput) {
+    const sent = await comments.add(input)
+    if (sent) panel.close()
+    return sent
+  }
 
   async function accept(comment: Comment) {
     setApplyError(null)
@@ -45,7 +53,13 @@ export function CommentsTab({ role, annotations, onSave }: CommentsTabProps) {
 
   return (
     <div className="space-y-4">
-      <CommentComposer role={role} target={target} onSubmit={comments.add} />
+      <CommentComposer
+        role={role}
+        kind={panel.kind}
+        onKindChange={panel.setKind}
+        target={target}
+        onSubmit={send}
+      />
       {error && (
         <p role="alert" className="text-sm text-red-600 dark:text-red-400">
           {error}

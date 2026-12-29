@@ -6,7 +6,7 @@ from typing import Any
 @dataclass(eq=False)
 class Subscriber:
     loop: asyncio.AbstractEventLoop
-    queue: asyncio.Queue[dict[str, Any]]
+    queue: asyncio.Queue[tuple[str, dict[str, Any]]]
 
 
 class NotificationHub:
@@ -29,20 +29,27 @@ class NotificationHub:
         if not bucket:
             self._subscribers.pop(user_id, None)
 
-    def publish(self, user_id: int, payload: dict[str, Any]) -> None:
+    def publish(
+        self,
+        user_id: int,
+        payload: dict[str, Any],
+        event: str = "notification",
+    ) -> None:
         subscribers = list(self._subscribers.get(user_id, ()))
         for subscriber in subscribers:
             if subscriber.loop.is_closed():
                 continue
 
-            def _enqueue(q: asyncio.Queue[dict[str, Any]] = subscriber.queue) -> None:
+            def _enqueue(
+                q: asyncio.Queue[tuple[str, dict[str, Any]]] = subscriber.queue,
+            ) -> None:
                 try:
-                    q.put_nowait(payload)
+                    q.put_nowait((event, payload))
                 except asyncio.QueueFull:
                     # Drop oldest item if a client is severely backed up
                     try:
                         q.get_nowait()
-                        q.put_nowait(payload)
+                        q.put_nowait((event, payload))
                     except asyncio.QueueEmpty:
                         pass
 

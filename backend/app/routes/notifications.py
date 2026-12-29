@@ -50,11 +50,11 @@ async def stream_notifications(
                 if await request.is_disconnected():
                     break
                 try:
-                    payload = await asyncio.wait_for(
+                    event, payload = await asyncio.wait_for(
                         subscriber.queue.get(),
                         timeout=HEARTBEAT_INTERVAL_SECONDS,
                     )
-                    yield f"event: notification\ndata: {json.dumps(payload)}\n\n"
+                    yield f"event: {event}\ndata: {json.dumps(payload)}\n\n"
                 except TimeoutError:
                     yield ": keep-alive\n\n"
         except asyncio.CancelledError:
