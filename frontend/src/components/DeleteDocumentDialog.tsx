@@ -26,13 +26,13 @@ export function DeleteDocumentDialog({
       await api.deleteDocument(documentId)
       onDeleted()
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Could not delete document.')
+      setError(err instanceof Error ? err.message : 'Could not delete this file.')
       setDeleting(false)
     }
   }
 
   return (
-    <Modal title="Delete document?" onClose={onClose}>
+    <Modal title="Delete this file?" onClose={onClose}>
       <p className="mt-2 text-sm text-sage-600 dark:text-sage-400">
         &ldquo;{documentTitle}&rdquo; will be permanently deleted for you and everyone it is shared
         with.

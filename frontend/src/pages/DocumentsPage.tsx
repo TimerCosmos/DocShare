@@ -10,18 +10,17 @@ import { ShareDialog } from '../components/ShareDialog'
 import { useAuth } from '../context/AuthContext'
 import { useNotifications } from '../context/NotificationContext'
 import { DOCUMENT_TEMPLATES, type DocumentTemplate } from '../lib/templates'
-import type { DocumentListResponse, DocumentSummary } from '../types/api'
+import type { DocumentKind, DocumentListResponse, DocumentSummary } from '../types/api'
 
 const MAX_IMPORT_BYTES = 2 * 1024 * 1024
-const ALLOWED_IMPORT_EXTENSIONS = ['.txt', '.md', '.docx']
+const ALLOWED_IMPORT_EXTENSIONS = ['.txt', '.md', '.docx', '.csv']
 
-type View = 'all' | 'owned' | 'shared'
 type OpenDialog = { kind: 'rename' | 'share' | 'delete'; doc: DocumentSummary }
 
-const VIEWS: { value: View; label: string; to: string }[] = [
-  { value: 'all', label: 'Home', to: '/' },
-  { value: 'owned', label: 'My documents', to: '/?view=owned' },
-  { value: 'shared', label: 'Shared with me', to: '/?view=shared' },
+const NAV_ITEMS: { kind: DocumentKind | null; label: string; to: string }[] = [
+  { kind: null, label: 'Home', to: '/' },
+  { kind: 'document', label: 'Documents', to: '/?type=document' },
+  { kind: 'sheet', label: 'Sheets', to: '/?type=sheet' },
 ]
 
 const startTile =
@@ -37,9 +36,12 @@ export function DocumentsPage() {
   const { latestEventId } = useNotifications()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
-  const requestedView = searchParams.get('view')
-  const view: View =
-    requestedView === 'owned' || requestedView === 'shared' ? requestedView : 'all'
+  const requestedKind = searchParams.get('type')
+  const activeKind: DocumentKind | null =
+    requestedKind === 'document' || requestedKind === 'sheet' ? requestedKind : null
+  const templates = DOCUMENT_TEMPLATES.filter(
+    (template) => activeKind === null || template.kind === activeKind,
+  )
 
   const [documents, setDocuments] = useState<DocumentListResponse | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -64,7 +66,7 @@ export function DocumentsPage() {
   }, [loadDocuments, latestEventId])
 
   useEffect(() => {
-    document.title = 'Documents — DocShare'
+    document.title = 'Home — DocShare'
   }, [])
 
   const closeDialog = useCallback(() => setDialog(null), [])
@@ -83,7 +85,12 @@ export function DocumentsPage() {
 
   function createFrom(template: DocumentTemplate) {
     void openNewDocument('create', () =>
-      api.createDocument({ title: template.title, content_html: template.contentHtml }),
+      api.createDocument({
+        kind: template.kind,
+        title: template.title,
+        content_html: template.contentHtml,
+        sheet_data: template.sheetData,
+      }),
     )
   }
 
@@ -94,7 +101,7 @@ export function DocumentsPage() {
 
     const name = file.name.toLowerCase()
     if (!ALLOWED_IMPORT_EXTENSIONS.some((extension) => name.endsWith(extension))) {
-      setActionError('Unsupported file type. Please upload a .txt, .md, or .docx file.')
+      setActionError('Unsupported file type. Please upload a .txt, .md, .docx, or .csv file.')
       return
     }
     if (file.size > MAX_IMPORT_BYTES) {
@@ -104,7 +111,8 @@ export function DocumentsPage() {
     void openNewDocument('import', () => api.importDocument(file))
   }
 
-  function renderSection(title: string, docs: DocumentSummary[], emptyText: string) {
+  function renderSection(title: string, allDocs: DocumentSummary[], emptyText: string) {
+    const docs = allDocs.filter((doc) => activeKind === null || doc.kind === activeKind)
     const visible = docs.filter((doc) => matchesSearch(doc, search))
     return (
       <section>
@@ -130,11 +138,13 @@ export function DocumentsPage() {
     )
   }
 
-  const counts: Record<View, number | undefined> = {
-    all: undefined,
-    owned: documents?.owned.length,
-    shared: documents?.shared.length,
+  function countFiles(kind: DocumentKind): number | null {
+    if (!documents) return null
+    return [...documents.owned, ...documents.shared].filter((doc) => doc.kind === kind).length
   }
+
+  const pageTitle = NAV_ITEMS.find((item) => item.kind === activeKind)?.label ?? 'Home'
+  const fileWord = activeKind ?? 'file'
 
   return (
     <div className="flex min-h-dvh flex-col bg-sage-50 dark:bg-sage-950">
@@ -154,34 +164,32 @@ export function DocumentsPage() {
           <button
             type="button"
             disabled={busy !== null}
-            onClick={() => createFrom(DOCUMENT_TEMPLATES[0])}
+            onClick={() => createFrom(templates[0])}
             className={`${primaryButton} mb-3 w-full py-2 lg:mb-4`}
           >
-            {busy === 'create' ? 'Creating…' : 'New document'}
+            {busy === 'create' ? 'Creating…' : `New ${templates[0].kind}`}
           </button>
-          <nav aria-label="Document lists" className="flex gap-1 overflow-x-auto lg:flex-col">
-            {VIEWS.map(({ value, label, to }) => (
+          <nav aria-label="File types" className="flex gap-1 overflow-x-auto lg:flex-col">
+            {NAV_ITEMS.map(({ kind, label, to }) => (
               <Link
-                key={value}
+                key={label}
                 to={to}
-                aria-current={view === value ? 'page' : undefined}
+                aria-current={activeKind === kind ? 'page' : undefined}
                 className={`flex shrink-0 items-center justify-between gap-3 rounded-lg px-3 py-2 text-sm ${
-                  view === value
+                  activeKind === kind
                     ? 'bg-brand-100 font-medium text-brand-900 dark:bg-brand-900 dark:text-brand-50'
                     : 'text-sage-700 hover:bg-sage-200 dark:text-sage-300 dark:hover:bg-sage-800'
                 }`}
               >
                 {label}
-                {counts[value] !== undefined && (
-                  <span className="text-xs tabular-nums">{counts[value]}</span>
-                )}
+                {kind && <span className="text-xs tabular-nums">{countFiles(kind)}</span>}
               </Link>
             ))}
           </nav>
         </aside>
 
         <main className="min-w-0 flex-1 space-y-9 px-4 py-6 sm:px-6 lg:px-8">
-          <h1 className="sr-only">Documents</h1>
+          <h1 className="sr-only">{pageTitle}</h1>
 
           {actionError && (
             <div
@@ -199,52 +207,50 @@ export function DocumentsPage() {
             </div>
           )}
 
-          {view === 'all' && (
-            <section>
-              <h2 className="text-base font-semibold text-sage-900 dark:text-sage-100">
-                Start something
-              </h2>
-              <div className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(13rem,1fr))] gap-4">
-                {DOCUMENT_TEMPLATES.map((template) => (
-                  <button
-                    key={template.name}
-                    type="button"
-                    disabled={busy !== null}
-                    onClick={() => createFrom(template)}
-                    className={`${startTile} border-sage-200 dark:border-sage-800`}
-                  >
-                    <span className="font-medium text-sage-900 dark:text-sage-100">
-                      {template.name}
-                    </span>
-                    <span className="text-xs text-sage-500 dark:text-sage-400">
-                      {template.description}
-                    </span>
-                  </button>
-                ))}
+          <section>
+            <h2 className="text-base font-semibold text-sage-900 dark:text-sage-100">
+              Start something
+            </h2>
+            <div className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(12rem,1fr))] gap-4">
+              {templates.map((template) => (
                 <button
+                  key={template.name}
                   type="button"
                   disabled={busy !== null}
-                  onClick={() => fileInputRef.current?.click()}
-                  className={`${startTile} border-dashed border-sage-400 dark:border-sage-600`}
+                  onClick={() => createFrom(template)}
+                  className={`${startTile} border-sage-200 dark:border-sage-800`}
                 >
                   <span className="font-medium text-sage-900 dark:text-sage-100">
-                    {busy === 'import' ? 'Importing…' : 'Import a file'}
+                    {template.name}
                   </span>
                   <span className="text-xs text-sage-500 dark:text-sage-400">
-                    Supports .txt, .md and .docx up to 2 MB
+                    {template.description}
                   </span>
                 </button>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept={ALLOWED_IMPORT_EXTENSIONS.join(',')}
-                  onChange={handleFileSelected}
-                  className="hidden"
-                  aria-label="Import document file"
-                />
-              </div>
-            </section>
-          )}
+              ))}
+              <button
+                type="button"
+                disabled={busy !== null}
+                onClick={() => fileInputRef.current?.click()}
+                className={`${startTile} border-dashed border-sage-400 dark:border-sage-600`}
+              >
+                <span className="font-medium text-sage-900 dark:text-sage-100">
+                  {busy === 'import' ? 'Importing…' : 'Import a file'}
+                </span>
+                <span className="text-xs text-sage-500 dark:text-sage-400">
+                  Supports .txt, .md, .docx and .csv up to 2 MB
+                </span>
+              </button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept={ALLOWED_IMPORT_EXTENSIONS.join(',')}
+                onChange={handleFileSelected}
+                className="hidden"
+                aria-label="Import document file"
+              />
+            </div>
+          </section>
 
           {loadError ? (
             <div role="alert" className="text-sm text-red-700 dark:text-red-300">
@@ -272,18 +278,16 @@ export function DocumentsPage() {
             </div>
           ) : (
             <>
-              {view !== 'shared' &&
-                renderSection(
-                  'My documents',
-                  documents.owned,
-                  'You have no documents yet. Start with a blank page, a template or an imported file.',
-                )}
-              {view !== 'owned' &&
-                renderSection(
-                  'Shared with me',
-                  documents.shared,
-                  `Nothing is shared with you yet. Documents shared with ${user?.email} will appear here.`,
-                )}
+              {renderSection(
+                `My ${fileWord}s`,
+                documents.owned,
+                `You have no ${fileWord}s yet. Start with a blank one, a template or an imported file.`,
+              )}
+              {renderSection(
+                'Shared with me',
+                documents.shared,
+                `Nothing here yet. Any ${fileWord} shared with ${user?.email} will appear here.`,
+              )}
             </>
           )}
         </main>

@@ -1,7 +1,8 @@
 from datetime import datetime, timezone
+from typing import Any
 import uuid
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text, Uuid
+from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String, Text, Uuid
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -88,8 +89,15 @@ class Document(Base):
         index=True,
         nullable=False,
     )
+    kind: Mapped[str] = mapped_column(
+        String(16),
+        nullable=False,
+        default="document",
+        server_default="document",
+    )
     title: Mapped[str] = mapped_column(String(200), nullable=False, default="Untitled document")
     content_html: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    sheet_data: Mapped[dict[str, Any] | None] = mapped_column(JSON(none_as_null=True), nullable=True)
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),

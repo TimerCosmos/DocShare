@@ -11,7 +11,7 @@ test('Markdown export keeps headings, marks and lists', async ({ page }) => {
     'Q1: plan',
   )
   await openFromList(page, id)
-  await page.getByRole('button', { name: 'Export document' }).click()
+  await page.getByRole('button', { name: 'Export' }).click()
   const downloading = page.waitForEvent('download')
   await page.getByRole('menuitem', { name: 'Markdown' }).click()
   const download = await downloading
@@ -38,7 +38,7 @@ test('a viewer sees a read-only document without editing or sharing controls', a
   await openFromList(carol, id)
   await expect(carol.locator('.tiptap')).toHaveAttribute('contenteditable', 'false')
   await expect(carol.getByRole('button', { name: 'Share' })).toHaveCount(0)
-  await expect(carol.getByRole('button', { name: 'Export document' })).toBeVisible()
+  await expect(carol.getByRole('button', { name: 'Export' })).toBeVisible()
 })
 
 test('the theme follows the system until the user picks one', async ({ page }) => {

@@ -1,6 +1,6 @@
 import nh3
 
-DEFAULT_TITLE = "Untitled document"
+DEFAULT_TITLES = {"document": "Untitled document", "sheet": "Untitled sheet"}
 MAX_TITLE_LENGTH = 200
 
 ALLOWED_TAGS: set[str] = {
@@ -43,12 +43,12 @@ def sanitize_html(raw_html: str | None) -> str:
     )
 
 
-def normalize_title(raw_title: str | None) -> str:
+def normalize_title(raw_title: str | None, kind: str = "document") -> str:
     """Trim title, cap to 200 characters, and default empty titles."""
     if raw_title is None:
-        return DEFAULT_TITLE
+        return DEFAULT_TITLES[kind]
     trimmed = raw_title.strip()[:MAX_TITLE_LENGTH].strip()
-    return trimmed or DEFAULT_TITLE
+    return trimmed or DEFAULT_TITLES[kind]
 
 
 def make_preview_html(content_html: str | None, *, max_chars: int = 2500) -> str:

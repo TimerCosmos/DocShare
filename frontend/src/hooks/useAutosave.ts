@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, ApiError } from '../api/client'
+import type { DocumentKind, SheetData } from '../types/api'
 
 const AUTOSAVE_DELAY_MS = 1000
 
@@ -7,11 +8,13 @@ export type SaveStatus = 'saved' | 'dirty' | 'saving' | 'error' | 'conflict'
 
 export interface Draft {
   title: string
-  contentHtml: string
+  /** Document HTML or serialized sheet data. */
+  content: string
 }
 
 interface AutosaveOptions {
   documentId: string
+  kind: DocumentKind
   initialDraft: Draft
   initialVersion: number
   enabled: boolean
@@ -32,7 +35,7 @@ export interface Autosave {
 }
 
 function isSameDraft(a: Draft, b: Draft): boolean {
-  return a.title === b.title && a.contentHtml === b.contentHtml
+  return a.title === b.title && a.content === b.content
 }
 
 /**
@@ -41,6 +44,7 @@ function isSameDraft(a: Draft, b: Draft): boolean {
  */
 export function useAutosave({
   documentId,
+  kind,
   initialDraft,
   initialVersion,
   enabled,
@@ -73,7 +77,9 @@ export function useAutosave({
       try {
         const saved = await api.updateDocument(documentId, {
           title: draft.title,
-          content_html: draft.contentHtml,
+          ...(kind === 'sheet'
+            ? { sheet_data: JSON.parse(draft.content) as SheetData }
+            : { content_html: draft.content }),
           version: versionRef.current,
         })
         versionRef.current = saved.version
@@ -92,7 +98,7 @@ export function useAutosave({
     const clean = isSameDraft(draftRef.current, savedRef.current)
     if (clean) setStatus('saved')
     return clean
-  }, [documentId])
+  }, [documentId, kind])
 
   const flush = useCallback((): Promise<boolean> => {
     clearTimer()

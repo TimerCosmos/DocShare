@@ -1,11 +1,39 @@
 from datetime import datetime
-from typing import Literal
+from typing import Literal, Self
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from app.sheet_limits import (
+    CELL_NAME,
+    DEFAULT_SHEET_ROWS,
+    MAX_CELL_LENGTH,
+    MAX_SHEET_CHARACTERS,
+    MAX_SHEET_ROWS,
+)
 
 ShareRole = Literal["viewer", "editor", "manager"]
 DocumentRole = Literal["owner", "manager", "editor", "viewer"]
+DocumentKind = Literal["document", "sheet"]
+
+
+class SheetData(BaseModel):
+    """Only filled cells are stored, keyed by name (A1 to Z500) and holding the text as typed."""
+
+    rows: int = Field(default=DEFAULT_SHEET_ROWS, ge=1, le=MAX_SHEET_ROWS)
+    cells: dict[str, str] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def check_cells(self) -> Self:
+        for name, value in self.cells.items():
+            match = CELL_NAME.fullmatch(name)
+            if match is None or int(match.group(1)) > self.rows:
+                raise ValueError(f"{name[:20]} is outside the sheet.")
+            if len(value) > MAX_CELL_LENGTH:
+                raise ValueError(f"{name} is longer than {MAX_CELL_LENGTH:,} characters.")
+        if sum(map(len, self.cells.values())) > MAX_SHEET_CHARACTERS:
+            raise ValueError("This sheet holds too much text.")
+        return self
 
 
 class HealthResponse(BaseModel):
@@ -39,12 +67,14 @@ class AuthSessionResponse(BaseModel):
 
 class DocumentSummaryOut(BaseModel):
     id: UUID
+    kind: DocumentKind
     title: str
     owner_id: int
     owner_name: str
     owner_email: str
     current_user_role: DocumentRole
     preview_html: str
+    sheet_data: SheetData | None
     version: int
     created_at: datetime
     updated_at: datetime
@@ -60,13 +90,16 @@ class DocumentListResponse(BaseModel):
 
 
 class DocumentCreateRequest(BaseModel):
+    kind: DocumentKind = "document"
     title: str | None = None
     content_html: str | None = None
+    sheet_data: SheetData | None = None
 
 
 class DocumentUpdateRequest(BaseModel):
     title: str | None = None
     content_html: str | None = None
+    sheet_data: SheetData | None = None
     version: int = Field(ge=1)
 
 

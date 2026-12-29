@@ -1,11 +1,15 @@
-import type { Editor } from '@tiptap/react'
-import { downloadMarkdown } from '../lib/exportMarkdown'
 import { secondaryButton } from './buttonStyles'
 import { Menu, MenuItem } from './Menu'
 
-export function ExportMenu({ editor, title }: { editor: Editor | null; title: string }) {
+interface ExportMenuProps {
+  fileLabel: string
+  fileHint: string
+  onDownload: () => void
+}
+
+export function ExportMenu({ fileLabel, fileHint, onDownload }: ExportMenuProps) {
   return (
-    <Menu label="Export document" trigger="Export" triggerClassName={secondaryButton}>
+    <Menu label="Export" trigger="Export" triggerClassName={secondaryButton}>
       {(close) => (
         <>
           <MenuItem
@@ -19,13 +23,13 @@ export function ExportMenu({ editor, title }: { editor: Editor | null; title: st
             PDF or print
           </MenuItem>
           <MenuItem
-            hint="Downloads a .md file"
+            hint={fileHint}
             onSelect={() => {
               close()
-              if (editor) downloadMarkdown(title, editor.getJSON())
+              onDownload()
             }}
           >
-            Markdown
+            {fileLabel}
           </MenuItem>
         </>
       )}

@@ -1,8 +1,10 @@
 import { Link } from 'react-router-dom'
 import { formatDateTime } from '../lib/formatDate'
 import type { DocumentSummary } from '../types/api'
+import { KindIcon } from './KindIcon'
 import { Menu, MenuItem } from './Menu'
 import { RoleBadge } from './RoleBadge'
+import { SheetPreview } from './SheetPreview'
 
 interface DocumentCardProps {
   doc: DocumentSummary
@@ -28,7 +30,9 @@ export function DocumentCard({ doc, onRename, onShare, onDelete }: DocumentCardP
         className="relative h-40 overflow-hidden rounded-t-xl border-b border-sage-200 bg-sage-100 px-5 pt-4 dark:border-sage-800 dark:bg-sage-950"
       >
         <div className="h-full overflow-hidden rounded-t-md bg-white px-4 pt-3 dark:bg-sage-900">
-          {hasVisibleText(doc.preview_html) ? (
+          {doc.sheet_data ? (
+            <SheetPreview sheet={doc.sheet_data} />
+          ) : hasVisibleText(doc.preview_html) ? (
             // Sanitized by the server on save and again when the preview is cut.
             <div
               className="doc-preview-page"
@@ -40,7 +44,10 @@ export function DocumentCard({ doc, onRename, onShare, onDelete }: DocumentCardP
         </div>
       </div>
 
-      <div className="flex items-start gap-2 p-4">
+      <div className="flex items-start gap-2.5 p-4">
+        <span className="mt-1">
+          <KindIcon kind={doc.kind} />
+        </span>
         <div className="min-w-0 flex-1">
           <Link
             to={`/documents/${doc.id}`}

@@ -28,14 +28,24 @@ export interface AuthSessionResponse {
 export type ShareRole = 'viewer' | 'editor' | 'manager'
 export type DocumentRole = 'owner' | ShareRole
 
+export type DocumentKind = 'document' | 'sheet'
+
+export interface SheetData {
+  rows: number
+  /** Filled cells only, keyed by name, holding the text as typed. */
+  cells: Record<string, string>
+}
+
 export interface DocumentSummary {
   id: string
+  kind: DocumentKind
   title: string
   owner_id: number
   owner_name: string
   owner_email: string
   current_user_role: DocumentRole
   preview_html: string
+  sheet_data: SheetData | null
   version: number
   created_at: string
   updated_at: string
@@ -51,13 +61,16 @@ export interface DocumentListResponse {
 }
 
 export interface DocumentCreateInput {
+  kind?: DocumentKind
   title?: string
   content_html?: string
+  sheet_data?: SheetData
 }
 
 export interface DocumentUpdateInput {
   title?: string
   content_html?: string
+  sheet_data?: SheetData
   version: number
 }
 

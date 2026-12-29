@@ -8,7 +8,7 @@ import zipfile
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import create_engine, func, inspect, select, text
 
 from app.config import load_settings, normalize_database_url
 from app.main import create_app
@@ -425,7 +425,7 @@ def test_markdown_import_and_rejected_files(login_as: Any) -> None:
         files={"file": ("brochure.pdf", b"%PDF-1.4 fake pdf", "application/pdf")},
     )
     assert pdf_resp.status_code == 400
-    assert ".txt, .md, or .docx" in pdf_resp.json()["detail"]
+    assert ".txt, .md, .docx, or .csv" in pdf_resp.json()["detail"]
 
     # Files over 2 MB are refused
     oversized = b"a" * (2 * 1024 * 1024 + 1)
@@ -774,3 +774,73 @@ def test_notification_stream_does_not_hold_a_database_connection(
         return in_use
 
     assert asyncio.run(open_stream_and_count_connections()) == 0
+
+
+def test_sheet_saves_and_reloads_cells(login_as: Any) -> None:
+    alice = login_as("alice@demo.test")
+    sheet = alice.post("/api/documents", json={"kind": "sheet"}).json()
+    assert sheet["kind"] == "sheet"
+    assert sheet["title"] == "Untitled sheet"
+
+    data = {"rows": 60, "cells": {"A1": "Rent", "B1": "1200", "B2": "=SUM(B1:B1)", "Z60": "<b>"}}
+    saved = alice.patch(f"/api/documents/{sheet['id']}", json={"sheet_data": data, "version": 1})
+    assert saved.status_code == 200
+    assert alice.get(f"/api/documents/{sheet['id']}").json()["sheet_data"] == data
+
+    listed = alice.get("/api/documents").json()["owned"]
+    assert {doc["kind"] for doc in listed} == {"document", "sheet"}
+
+
+def test_sheet_rejects_bad_cells_and_mixed_content(login_as: Any) -> None:
+    alice = login_as("alice@demo.test")
+    sheet_url = f"/api/documents/{alice.post('/api/documents', json={'kind': 'sheet'}).json()['id']}"
+    doc_url = f"/api/documents/{alice.post('/api/documents', json={}).json()['id']}"
+
+    for cells in ({"A0": "x"}, {"A51": "x"}, {"AA1": "x"}, {"A1": "x" * 1001}):
+        payload = {"sheet_data": {"rows": 50, "cells": cells}, "version": 1}
+        assert alice.patch(sheet_url, json=payload).status_code == 422
+
+    text_on_sheet = alice.patch(sheet_url, json={"content_html": "<p>x</p>", "version": 1})
+    assert text_on_sheet.status_code == 400
+    cells_on_doc = alice.patch(doc_url, json={"sheet_data": {"cells": {"A1": "x"}}, "version": 1})
+    assert cells_on_doc.status_code == 400
+    assert alice.get(sheet_url).json()["version"] == 1
+
+
+def test_csv_import_becomes_a_sheet(login_as: Any) -> None:
+    alice = login_as("alice@demo.test")
+
+    def upload(content: bytes) -> Any:
+        return alice.post("/api/documents/import", files={"file": ("budget.csv", content, "text/csv")})
+
+    imported = upload(b'Item,Cost\r\n"Food, drink",42\r\n,=SUM(B2:B2)\r\n').json()
+    assert imported["kind"] == "sheet"
+    assert imported["title"] == "budget"
+    assert imported["sheet_data"]["cells"] == {
+        "A1": "Item",
+        "B1": "Cost",
+        "A2": "Food, drink",
+        "B2": "42",
+        "B3": "=SUM(B2:B2)",
+    }
+
+    too_long = upload(b"x\n" * 501)
+    assert too_long.status_code == 400
+    assert "500 rows" in too_long.json()["detail"]
+
+
+def test_older_databases_gain_the_sheet_columns(tmp_path: Path) -> None:
+    db_url = f"sqlite:///{(tmp_path / 'old.sqlite3').as_posix()}"
+    with TestClient(create_app(database_url=db_url)):
+        pass
+    engine = create_engine(db_url)
+    with engine.begin() as conn:
+        conn.execute(text("ALTER TABLE documents DROP COLUMN kind"))
+        conn.execute(text("ALTER TABLE documents DROP COLUMN sheet_data"))
+
+    with TestClient(create_app(database_url=db_url)):
+        pass
+    assert {"kind", "sheet_data"} <= {col["name"] for col in inspect(engine).get_columns("documents")}
+    with engine.connect() as conn:
+        assert conn.scalar(text("SELECT kind FROM documents")) == "document"
+    engine.dispose()

@@ -110,13 +110,3 @@ function renderBlocks(nodes: JSONContent[] = []): string {
 export function toMarkdown(content: JSONContent): string {
   return `${renderBlocks(content.content)}\n`
 }
-
-export function downloadMarkdown(title: string, content: JSONContent): void {
-  const safeName = title.replace(/[\\/:*?"<>|\s]+/g, ' ').trim() || 'document'
-  const url = URL.createObjectURL(new Blob([toMarkdown(content)], { type: 'text/markdown' }))
-  const link = document.createElement('a')
-  link.href = url
-  link.download = `${safeName}.md`
-  link.click()
-  URL.revokeObjectURL(url)
-}
