@@ -1,11 +1,31 @@
+# Git & editor files
 .git
+.gitignore
 .agents
-.env
-**/node_modules
-**/dist
-**/.venv
-**/venv
+.github
+.vscode
+.idea
+
+# Python local env, caches, and local SQLite files
+backend/.venv
+backend/venv
+backend/.pytest_cache
+backend/__pycache__
 **/__pycache__
-**/.pytest_cache
-**/*.db
+**/*.py[cod]
+*.db
+*.sqlite
+*.sqlite3
+backend/*.db
+
+# Node local dependencies & build output (built inside Docker Stage 1)
+frontend/node_modules
+frontend/dist
+frontend/.vite
+frontend/e2e
 frontend/test-results
+
+# Environment & docs
+.env
+.env.local
+README.md
