@@ -15,6 +15,7 @@ from app.schemas import (
     DocumentUpdateRequest,
 )
 from app.services import document_service, import_service
+from app.services.sanitization import make_preview_html
 
 router = APIRouter(prefix="/documents", tags=["documents"])
 
@@ -31,6 +32,7 @@ def _to_summary(doc: Document, role: DocumentRole) -> DocumentSummaryOut:
         owner_name=doc.owner.name,
         owner_email=doc.owner.email,
         current_user_role=role,
+        preview_html=make_preview_html(doc.content_html),
         version=doc.version,
         created_at=_as_utc(doc.created_at),
         updated_at=_as_utc(doc.updated_at),
@@ -46,6 +48,7 @@ def _to_detail(doc: Document, role: DocumentRole) -> DocumentDetailOut:
         owner_name=doc.owner.name,
         owner_email=doc.owner.email,
         current_user_role=role,
+        preview_html=make_preview_html(doc.content_html),
         version=doc.version,
         created_at=_as_utc(doc.created_at),
         updated_at=_as_utc(doc.updated_at),

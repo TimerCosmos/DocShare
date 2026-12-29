@@ -49,3 +49,18 @@ def normalize_title(raw_title: str | None) -> str:
         return DEFAULT_TITLE
     trimmed = raw_title.strip()[:MAX_TITLE_LENGTH].strip()
     return trimmed or DEFAULT_TITLE
+
+
+def make_preview_html(content_html: str | None, *, max_chars: int = 2500) -> str:
+    """Return sanitized HTML bounded to the opening portion for hover page previews."""
+    if not content_html:
+        return ""
+    if len(content_html) <= max_chars:
+        return sanitize_html(content_html)
+    # Trim cleanly before any partial opening tag, then re-sanitize so html5ever balances all tags
+    snippet = content_html[:max_chars]
+    last_open = snippet.rfind("<")
+    last_close = snippet.rfind(">")
+    if last_open > last_close:
+        snippet = snippet[:last_open]
+    return sanitize_html(snippet)

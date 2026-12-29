@@ -1,32 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { api } from '../api/client'
+import { api, ApiError } from '../api/client'
+import { DocumentRow } from '../components/DocumentRow'
 import { NotificationBell } from '../components/NotificationBell'
+import { ShareDialog } from '../components/ShareDialog'
 import { ThemeToggle } from '../components/ThemeToggle'
 import { useAuth } from '../context/AuthContext'
 import { useNotifications } from '../context/NotificationContext'
-import type { DocumentRole, DocumentSummary } from '../types/api'
+import type { DocumentSummary } from '../types/api'
 
 const MAX_IMPORT_BYTES = 2 * 1024 * 1024
 const ALLOWED_IMPORT_EXTENSIONS = ['.txt', '.md', '.docx']
-
-const ROLE_BADGE_STYLES: Record<DocumentRole, string> = {
-  owner: 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-200',
-  manager: 'bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-200',
-  editor: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200',
-  viewer: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
-}
-
-function formatUpdatedAt(iso: string): string {
-  const date = new Date(iso)
-  if (Number.isNaN(date.getTime())) return ''
-  return new Intl.DateTimeFormat(undefined, {
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  }).format(date)
-}
 
 export function DocumentsPage() {
   const { user, logout } = useAuth()
@@ -41,7 +25,20 @@ export function DocumentsPage() {
   const [importing, setImporting] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
+
+  const [openMenuDocId, setOpenMenuDocId] = useState<string | null>(null)
+  const [shareTarget, setShareTarget] = useState<DocumentSummary | null>(null)
+  const [renameTarget, setRenameTarget] = useState<DocumentSummary | null>(null)
+  const [renameValue, setRenameValue] = useState('')
+  const [renaming, setRenaming] = useState(false)
+  const [renameError, setRenameError] = useState<string | null>(null)
+
+  const [deleteTarget, setDeleteTarget] = useState<DocumentSummary | null>(null)
+  const [deleting, setDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
+
   const fileInputRef = useRef<HTMLInputElement | null>(null)
+  const renameInputRef = useRef<HTMLInputElement | null>(null)
 
   const loadDocuments = useCallback(async (showSpinner = true) => {
     if (showSpinner) setLoading(true)
@@ -68,6 +65,13 @@ export function DocumentsPage() {
       void loadDocuments(false)
     }
   }, [latestEventId, loadDocuments])
+
+  useEffect(() => {
+    if (renameTarget && renameInputRef.current) {
+      renameInputRef.current.focus()
+      renameInputRef.current.select()
+    }
+  }, [renameTarget])
 
   async function handleCreate() {
     setCreating(true)
@@ -113,6 +117,57 @@ export function DocumentsPage() {
     await logout()
     navigate('/login', { replace: true })
   }
+
+  function openRenameModal(doc: DocumentSummary) {
+    setRenameTarget(doc)
+    setRenameValue(doc.title)
+    setRenameError(null)
+  }
+
+  async function handleRenameSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!renameTarget) return
+
+    setRenaming(true)
+    setRenameError(null)
+    try {
+      const updated = await api.updateDocument(renameTarget.id, {
+        title: renameValue,
+        version: renameTarget.version,
+      })
+      const patchList = (list: DocumentSummary[]) =>
+        list.map((item) => (item.id === updated.id ? { ...item, ...updated } : item))
+      setOwned(patchList)
+      setShared(patchList)
+      setRenameTarget(null)
+    } catch (err: unknown) {
+      if (err instanceof ApiError && err.status === 409) {
+        setRenameError('This document changed elsewhere. Refreshing list…')
+        await loadDocuments(false)
+      } else {
+        setRenameError(err instanceof Error ? err.message : 'Could not rename document.')
+      }
+    } finally {
+      setRenaming(false)
+    }
+  }
+
+  async function handleDeleteConfirmed() {
+    if (!deleteTarget) return
+    setDeleting(true)
+    setDeleteError(null)
+    try {
+      await api.deleteDocument(deleteTarget.id)
+      setOwned((prev) => prev.filter((item) => item.id !== deleteTarget.id))
+      setDeleteTarget(null)
+    } catch (err: unknown) {
+      setDeleteError(err instanceof Error ? err.message : 'Could not delete document.')
+    } finally {
+      setDeleting(false)
+    }
+  }
+
+  const anyModalOpen = Boolean(shareTarget || renameTarget || deleteTarget)
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
@@ -256,26 +311,28 @@ export function DocumentsPage() {
                   </button>
                 </div>
               ) : (
-                <ul className="mt-3 divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900">
-                  {owned.map((doc) => (
-                    <li key={doc.id}>
-                      <Link
-                        to={`/documents/${doc.id}`}
-                        className="flex items-center justify-between gap-4 px-5 py-4 transition hover:bg-slate-50 dark:hover:bg-slate-800/60"
-                      >
-                        <div className="min-w-0">
-                          <div className="truncate font-medium text-slate-900 dark:text-slate-100">
-                            {doc.title}
-                          </div>
-                          <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                            Updated {formatUpdatedAt(doc.updated_at)}
-                          </div>
-                        </div>
-                        <span className="shrink-0 text-xs font-medium text-blue-600 dark:text-blue-400">
-                          Open →
-                        </span>
-                      </Link>
-                    </li>
+                <ul className="mt-3 divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white shadow-sm dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900">
+                  {owned.map((doc, index) => (
+                    <DocumentRow
+                      key={doc.id}
+                      doc={doc}
+                      isSharedSection={false}
+                      isFirst={index === 0}
+                      isLast={index === owned.length - 1}
+                      menuOpen={openMenuDocId === doc.id}
+                      suppressPreview={anyModalOpen || openMenuDocId !== null}
+                      onToggleMenu={() =>
+                        setOpenMenuDocId((prev) => (prev === doc.id ? null : doc.id))
+                      }
+                      onCloseMenu={() => setOpenMenuDocId(null)}
+                      onOpen={() => navigate(`/documents/${doc.id}`)}
+                      onRename={() => openRenameModal(doc)}
+                      onShare={() => setShareTarget(doc)}
+                      onDelete={() => {
+                        setDeleteError(null)
+                        setDeleteTarget(doc)
+                      }}
+                    />
                   ))}
                 </ul>
               )}
@@ -295,37 +352,28 @@ export function DocumentsPage() {
                   </p>
                 </div>
               ) : (
-                <ul className="mt-3 divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900">
-                  {shared.map((doc) => (
-                    <li key={doc.id}>
-                      <Link
-                        to={`/documents/${doc.id}`}
-                        className="flex items-center justify-between gap-4 px-5 py-4 transition hover:bg-slate-50 dark:hover:bg-slate-800/60"
-                      >
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span className="truncate font-medium text-slate-900 dark:text-slate-100">
-                              {doc.title}
-                            </span>
-                            <span
-                              className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium capitalize ${ROLE_BADGE_STYLES[doc.current_user_role]}`}
-                            >
-                              {doc.current_user_role}
-                            </span>
-                          </div>
-                          <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                            Shared by{' '}
-                            <span className="font-medium text-slate-700 dark:text-slate-300">
-                              {doc.owner_name}
-                            </span>{' '}
-                            · Updated {formatUpdatedAt(doc.updated_at)}
-                          </div>
-                        </div>
-                        <span className="shrink-0 text-xs font-medium text-blue-600 dark:text-blue-400">
-                          Open →
-                        </span>
-                      </Link>
-                    </li>
+                <ul className="mt-3 divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white shadow-sm dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900">
+                  {shared.map((doc, index) => (
+                    <DocumentRow
+                      key={doc.id}
+                      doc={doc}
+                      isSharedSection={true}
+                      isFirst={index === 0}
+                      isLast={index === shared.length - 1}
+                      menuOpen={openMenuDocId === doc.id}
+                      suppressPreview={anyModalOpen || openMenuDocId !== null}
+                      onToggleMenu={() =>
+                        setOpenMenuDocId((prev) => (prev === doc.id ? null : doc.id))
+                      }
+                      onCloseMenu={() => setOpenMenuDocId(null)}
+                      onOpen={() => navigate(`/documents/${doc.id}`)}
+                      onRename={() => openRenameModal(doc)}
+                      onShare={() => setShareTarget(doc)}
+                      onDelete={() => {
+                        setDeleteError(null)
+                        setDeleteTarget(doc)
+                      }}
+                    />
                   ))}
                 </ul>
               )}
@@ -333,6 +381,133 @@ export function DocumentsPage() {
           </div>
         )}
       </main>
+
+      {shareTarget && user && (
+        <ShareDialog
+          documentId={shareTarget.id}
+          documentTitle={shareTarget.title}
+          owner={{
+            id: shareTarget.owner_id,
+            name: shareTarget.owner_name,
+            email: shareTarget.owner_email,
+          }}
+          currentUserId={user.id}
+          onClose={() => setShareTarget(null)}
+        />
+      )}
+
+      {renameTarget && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="rename-dialog-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 dark:bg-black/70"
+          onClick={() => {
+            if (!renaming) setRenameTarget(null)
+          }}
+        >
+          <div
+            className="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-6 shadow-xl dark:border-slate-700 dark:bg-slate-900"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h2
+              id="rename-dialog-title"
+              className="text-base font-semibold text-slate-900 dark:text-slate-50"
+            >
+              Rename document
+            </h2>
+            <form onSubmit={(event) => void handleRenameSubmit(event)} className="mt-4">
+              <label htmlFor="rename-doc-input" className="sr-only">
+                Document title
+              </label>
+              <input
+                ref={renameInputRef}
+                id="rename-doc-input"
+                type="text"
+                maxLength={200}
+                value={renameValue}
+                disabled={renaming}
+                onChange={(event) => setRenameValue(event.target.value)}
+                placeholder="Untitled document"
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              />
+              {renameError && (
+                <p role="alert" className="mt-2 text-xs font-medium text-red-600 dark:text-red-400">
+                  {renameError}
+                </p>
+              )}
+              <div className="mt-5 flex justify-end gap-2.5">
+                <button
+                  type="button"
+                  disabled={renaming}
+                  onClick={() => setRenameTarget(null)}
+                  className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={renaming}
+                  className="rounded-lg bg-blue-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60 cursor-pointer"
+                >
+                  {renaming ? 'Saving…' : 'Save'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {deleteTarget && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="list-delete-dialog-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 dark:bg-black/70"
+          onClick={() => {
+            if (!deleting) setDeleteTarget(null)
+          }}
+        >
+          <div
+            className="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-6 shadow-xl dark:border-slate-700 dark:bg-slate-900"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h2
+              id="list-delete-dialog-title"
+              className="text-base font-semibold text-slate-900 dark:text-slate-50"
+            >
+              Delete document?
+            </h2>
+            <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
+              &ldquo;{deleteTarget.title || 'Untitled document'}&rdquo; and all of its shares will
+              be permanently deleted.
+            </p>
+            {deleteError && (
+              <p role="alert" className="mt-3 text-sm text-red-600 dark:text-red-400">
+                {deleteError}
+              </p>
+            )}
+            <div className="mt-5 flex justify-end gap-2.5">
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => setDeleteTarget(null)}
+                className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => void handleDeleteConfirmed()}
+                className="rounded-lg bg-red-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-60 cursor-pointer"
+              >
+                {deleting ? 'Deleting…' : 'Delete'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

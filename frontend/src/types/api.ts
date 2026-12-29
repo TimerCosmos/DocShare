@@ -35,6 +35,7 @@ export interface DocumentSummary {
   owner_name: string
   owner_email: string
   current_user_role: DocumentRole
+  preview_html: string
   version: number
   created_at: string
   updated_at: string

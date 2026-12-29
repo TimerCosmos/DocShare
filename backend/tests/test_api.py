@@ -516,11 +516,12 @@ def test_documents_listed_newest_first(login_as: Any) -> None:
     # Updating First makes it newest
     alice.patch(
         f"/api/documents/{first['id']}",
-        json={"title": "First Updated", "version": 1},
+        json={"title": "First Updated", "content_html": "<p>Preview content</p>", "version": 1},
     )
     relisted = alice.get("/api/documents").json()["owned"]
     assert relisted[0]["id"] == first["id"]
     assert relisted[1]["id"] == second["id"]
+    assert "<p>Preview content</p>" in relisted[0]["preview_html"]
 
 
 def test_access_levels_viewer_editor_manager_and_owner_only_delete(login_as: Any) -> None:
