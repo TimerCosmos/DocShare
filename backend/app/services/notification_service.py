@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from uuid import UUID
 
 from fastapi import HTTPException
@@ -15,6 +16,10 @@ ROLE_LABELS = {
 }
 
 
+def _as_utc(dt: datetime) -> datetime:
+    return dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt.astimezone(timezone.utc)
+
+
 def to_notification_out(notification: Notification) -> NotificationOut:
     return NotificationOut(
         id=notification.id,
@@ -24,7 +29,7 @@ def to_notification_out(notification: Notification) -> NotificationOut:
         actor_name=notification.actor.name if notification.actor else None,
         message=notification.message,
         is_read=notification.is_read,
-        created_at=notification.created_at,
+        created_at=_as_utc(notification.created_at),
     )
 
 
