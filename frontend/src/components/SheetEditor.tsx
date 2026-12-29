@@ -1,5 +1,6 @@
 import { useMemo, useState, type KeyboardEvent } from 'react'
 import { useAutosave } from '../hooks/useAutosave'
+import { useCommentHover } from '../hooks/useCommentHover'
 import { useComments } from '../hooks/useComments'
 import { useSidePanel } from '../hooks/useSidePanel'
 import { downloadText } from '../lib/download'
@@ -14,8 +15,9 @@ import {
   writeCells,
   type CellPosition,
 } from '../lib/sheet'
-import type { SheetData } from '../types/api'
+import type { Comment, SheetData } from '../types/api'
 import { secondaryButton } from './buttonStyles'
+import { CommentHoverCard } from './CommentHoverCard'
 import type { Annotations } from './CommentsTab'
 import { DocumentDetails } from './DocumentDetails'
 import { EditorShell } from './EditorShell'
@@ -40,10 +42,19 @@ export function SheetEditor({ doc, onReloadRequested }: FileEditorProps) {
   const [selected, setSelected] = useState<CellPosition>({ row: 0, column: 0 })
   const comments = useComments(doc.id)
   const panel = useSidePanel()
-  const commentedCells = useMemo(
-    () => new Set(comments.open.map((comment) => comment.anchor)),
-    [comments.open],
-  )
+  const commentsByCell = useMemo(() => {
+    const byCell = new Map<string, Comment[]>()
+    for (const comment of comments.open) {
+      if (comment.anchor) {
+        byCell.set(comment.anchor, [...(byCell.get(comment.anchor) ?? []), comment])
+      }
+    }
+    return byCell
+  }, [comments.open])
+  const { hover, hoverHandlers } = useCommentHover((target) => {
+    const element = target.closest<HTMLElement>('[data-cell]')
+    return element && { element, comments: commentsByCell.get(element.dataset.cell ?? '') ?? [] }
+  })
   const autosave = useAutosave({
     documentId: doc.id,
     kind: 'sheet',
@@ -129,15 +140,16 @@ export function SheetEditor({ doc, onReloadRequested }: FileEditorProps) {
         />
       )}
     >
-      <div onKeyDown={handleShortcut} className="flex min-h-0 flex-1 flex-col">
+      <div {...hoverHandlers} onKeyDown={handleShortcut} className="flex min-h-0 flex-1 flex-col">
         <SheetGrid
           sheet={sheet}
           readOnly={!mayEdit}
           selected={selected}
           onSelectedChange={setSelected}
-          commentedCells={commentedCells}
+          commentsByCell={commentsByCell}
           onChange={change}
         />
+        <CommentHoverCard hover={hover} />
         {mayEdit && (
           <div className="flex shrink-0 items-center gap-2 border-t border-sage-200 bg-sage-50 px-4 py-2 print:hidden dark:border-sage-800 dark:bg-sage-900">
             <button

@@ -3,10 +3,9 @@ import { api } from '../api/client'
 import type { Autosave } from '../hooks/useAutosave'
 import { formatDateTime } from '../lib/formatDate'
 import { canEdit } from '../lib/roles'
-import type { DocumentDetail, DocumentVersion, DocumentVersionDetail } from '../types/api'
-import { primaryButton, secondaryButton } from './buttonStyles'
-import { Modal } from './Modal'
-import { SheetPreview } from './SheetPreview'
+import type { DocumentDetail, DocumentVersion } from '../types/api'
+import { Menu, MenuItem } from './Menu'
+import { VersionDialog } from './VersionDialog'
 
 interface HistoryTabProps {
   doc: DocumentDetail
@@ -14,14 +13,11 @@ interface HistoryTabProps {
   onRestored: () => Promise<void>
 }
 
-function errorText(err: unknown): string {
-  return err instanceof Error ? err.message : 'Something went wrong.'
-}
-
 export function HistoryTab({ doc, autosave, onRestored }: HistoryTabProps) {
   const [versions, setVersions] = useState<DocumentVersion[] | null>(null)
-  const [preview, setPreview] = useState<DocumentVersionDetail | null>(null)
-  const [restoring, setRestoring] = useState(false)
+  const [opened, setOpened] = useState<{ version: DocumentVersion; baseId: string | null } | null>(
+    null,
+  )
   const [error, setError] = useState<string | null>(null)
   const { status } = autosave
 
@@ -32,41 +28,29 @@ export function HistoryTab({ doc, autosave, onRestored }: HistoryTabProps) {
     api
       .listVersions(doc.id)
       .then((list) => active && setVersions(list))
-      .catch((err: unknown) => active && setError(errorText(err)))
+      .catch(
+        (err: unknown) =>
+          active && setError(err instanceof Error ? err.message : 'Could not load the history.'),
+      )
     return () => {
       active = false
     }
   }, [doc.id, status])
 
-  async function open(version: DocumentVersion) {
-    setError(null)
-    try {
-      setPreview(await api.getVersion(doc.id, version.id))
-    } catch (err: unknown) {
-      setError(errorText(err))
-    }
+  async function restore(version: DocumentVersion) {
+    // Save what is on screen first, so that it stays in the history.
+    if (!(await autosave.flush())) throw new Error('Save your latest changes first.')
+    await api.restoreVersion(doc.id, version.id, autosave.currentVersion())
+    await onRestored()
   }
 
-  async function restore() {
-    if (!preview) return
-    setRestoring(true)
-    setError(null)
-    try {
-      // Save what is on screen first, so that it stays in the history.
-      if (!(await autosave.flush())) throw new Error('Save your latest changes first.')
-      await api.restoreVersion(doc.id, preview.id, autosave.currentVersion())
-      await onRestored()
-    } catch (err: unknown) {
-      setError(errorText(err))
-      setRestoring(false)
-      setPreview(null)
-    }
-  }
+  const current = versions?.[0]
 
   return (
     <div className="space-y-3">
       <p className="text-sm text-sage-600 dark:text-sage-400">
-        Edits by one person within 10 minutes are kept as one version. The last 50 are saved.
+        Click a version to see what changed. Edits by one person within 10 minutes count as one
+        version, and the last 50 are kept.
       </p>
       {error && (
         <p role="alert" className="text-sm text-red-600 dark:text-red-400">
@@ -79,57 +63,64 @@ export function HistoryTab({ doc, autosave, onRestored }: HistoryTabProps) {
         </p>
       )}
       <ul className="space-y-1">
-        {versions?.map((version, index) => (
-          <li key={version.id}>
-            <button
-              type="button"
-              onClick={() => void open(version)}
-              className="w-full rounded-lg px-2.5 py-2 text-left text-sm hover:bg-sage-200 cursor-pointer dark:hover:bg-sage-800"
-            >
-              <span className="block font-medium text-sage-900 dark:text-sage-100">
-                {formatDateTime(version.updated_at)}
-                {index === 0 && ' (current)'}
-              </span>
-              <span className="text-xs text-sage-500 dark:text-sage-400">
-                {version.author_name}
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
-
-      {preview && (
-        <Modal
-          wide
-          title={`${preview.title}, ${formatDateTime(preview.updated_at)}`}
-          onClose={() => setPreview(null)}
-        >
-          <div className="mt-4 max-h-[60vh] overflow-auto rounded-lg border border-sage-200 p-5 dark:border-sage-700">
-            {preview.sheet_data ? (
-              <SheetPreview sheet={preview.sheet_data} rows={30} columns={8} />
-            ) : (
-              <div className="doc-editor">
-                {/* The server sanitizes every version when it is saved. */}
-                <div className="tiptap" dangerouslySetInnerHTML={{ __html: preview.content_html }} />
-              </div>
-            )}
-          </div>
-          <div className="mt-5 flex justify-end gap-2.5">
-            <button type="button" onClick={() => setPreview(null)} className={secondaryButton}>
-              Close
-            </button>
-            {canEdit(doc.current_user_role) && preview.id !== versions?.[0]?.id && (
+        {versions?.map((version, index) => {
+          const previousId = versions[index + 1]?.id ?? null
+          return (
+            <li key={version.id} className="flex items-center gap-1">
               <button
                 type="button"
-                disabled={restoring}
-                onClick={() => void restore()}
-                className={primaryButton}
+                onClick={() => setOpened({ version, baseId: previousId })}
+                className="min-w-0 flex-1 rounded-lg px-2.5 py-2 text-left text-sm hover:bg-sage-200 cursor-pointer dark:hover:bg-sage-800"
               >
-                {restoring ? 'Restoring…' : 'Restore this version'}
+                <span className="block font-medium text-sage-900 dark:text-sage-100">
+                  {formatDateTime(version.updated_at)}
+                  {index === 0 && ' (current)'}
+                </span>
+                <span className="text-xs text-sage-500 dark:text-sage-400">
+                  {version.author_name}
+                </span>
               </button>
-            )}
-          </div>
-        </Modal>
+              <Menu
+                label={`Actions for ${formatDateTime(version.updated_at)}`}
+                triggerClassName="flex h-8 w-8 items-center justify-center rounded-lg text-sage-600 hover:bg-sage-200 cursor-pointer dark:text-sage-300 dark:hover:bg-sage-800"
+                trigger="⋮"
+              >
+                {(close) => {
+                  const show = (baseId: string | null) => () => {
+                    close()
+                    setOpened({ version, baseId })
+                  }
+                  return (
+                    <>
+                      {previousId && (
+                        <MenuItem onSelect={show(previousId)}>Compare with previous</MenuItem>
+                      )}
+                      {current && index > 0 && (
+                        <MenuItem onSelect={show(current.id)}>Compare with current</MenuItem>
+                      )}
+                      <MenuItem onSelect={show(null)}>View full version</MenuItem>
+                    </>
+                  )
+                }}
+              </Menu>
+            </li>
+          )
+        })}
+      </ul>
+
+      {opened && versions && (
+        <VersionDialog
+          documentId={doc.id}
+          versions={versions}
+          version={opened.version}
+          initialBaseId={opened.baseId}
+          onRestore={
+            canEdit(doc.current_user_role) && opened.version.id !== current?.id
+              ? () => restore(opened.version)
+              : undefined
+          }
+          onClose={() => setOpened(null)}
+        />
       )}
     </div>
   )

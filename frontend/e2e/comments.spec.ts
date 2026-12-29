@@ -104,8 +104,16 @@ test('an old version can be previewed and restored', async ({ page }) => {
 
   await page.getByRole('button', { name: 'Comments', exact: true }).click()
   await page.getByRole('tab', { name: 'History' }).click()
-  await page.getByRole('tabpanel').getByRole('button').last().click()
-  await expect(page.getByRole('dialog')).toContainText('Original words')
+  // A click compares with the version before it.
+  await page.getByRole('button', { name: /current/ }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.locator('del')).toHaveText(['Original', 'words'])
+  await expect(dialog.locator('ins')).toHaveText(['Something', 'else'])
+  await dialog.getByRole('button', { name: 'Close' }).click()
+
+  await page.getByRole('button', { name: /^Actions for/ }).last().click()
+  await page.getByRole('menuitem', { name: 'View full version' }).click()
+  await expect(dialog.locator('.tiptap')).toHaveText('Original words')
   await page.getByRole('button', { name: 'Restore this version' }).click()
   await expect(page.locator('.doc-editor .tiptap').first()).toHaveText('Original words')
   await expect(page.getByRole('dialog')).toHaveCount(0)
@@ -126,6 +134,58 @@ test('a comment on a sheet cell marks the cell', async ({ page }) => {
   await page.getByRole('button', { name: 'Comments' }).click()
   await page.getByRole('textbox', { name: 'Comment' }).fill('Includes water?')
   await page.getByRole('button', { name: 'Send' }).click()
-  await expect(page.locator('[data-cell="A2"]').getByTitle('Has a comment')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Comments (1)' })).toBeVisible()
+  const cell = page.locator('[data-cell="A2"]')
+  await expect(cell.getByLabel('Has a comment')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Comments (1)' }).click()
+  await page.getByRole('button', { name: 'Suggest', exact: true }).click()
+  await page.getByLabel('Change it to').fill('Rent and water')
+  await page.getByRole('button', { name: 'Send suggestion' }).click()
+  await expect(cell.getByLabel('Has a suggestion')).toBeVisible()
+
+  await page.locator('[data-cell="D9"]').hover()
+  await expect(page.getByRole('tooltip')).toHaveCount(0)
+  await cell.hover()
+  await expect(page.getByRole('tooltip')).toHaveText(
+    'CommentsAlice: Includes water?SuggestionsAlice: Rent → Rent and water ',
+  )
+})
+
+test('lines made with Shift+Enter keep their own comments and headings', async ({ page }) => {
+  await signIn(page)
+  const id = await createDocument(page, '<p>One<br>Two<br>Three</p><p>Other</p>', 'Lines')
+  await openFromList(page, id)
+  await selectWord(page, 'Two')
+  await page.getByRole('button', { name: 'Comment', exact: true }).click()
+  await page.getByRole('textbox', { name: 'Comment' }).fill('About two')
+  await page.getByRole('button', { name: 'Send' }).click()
+
+  const heightOf = async (text: string) =>
+    page.evaluate((word) => {
+      const walker = document.createTreeWalker(
+        document.querySelector('.tiptap') as Element,
+        NodeFilter.SHOW_TEXT,
+      )
+      while (walker.nextNode()) {
+        if (walker.currentNode.textContent === word) {
+          const range = document.createRange()
+          range.selectNode(walker.currentNode)
+          return range.getBoundingClientRect().top
+        }
+      }
+      return -1
+    }, text)
+  const avatar = page.locator('.comment-avatar')
+  const avatarTop = (await avatar.boundingBox())?.y ?? 0
+  expect(Math.abs(avatarTop - (await heightOf('Two')))).toBeLessThan(12)
+
+  await avatar.hover()
+  await expect(page.getByRole('tooltip')).toContainText('About two')
+
+  await selectWord(page, 'Two')
+  await page.getByRole('button', { name: 'Heading 2' }).click()
+  await expect
+    .poll(async () => (await readDocument(page, id)).content_html)
+    .toBe('<p>One</p><h2>Two</h2><p>Three</p><p>Other</p>')
+  await expect(page.locator('h2 .comment-avatar')).toBeVisible()
 })

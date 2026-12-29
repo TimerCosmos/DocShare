@@ -19,15 +19,15 @@ import {
   writeCells,
   type CellPosition,
 } from '../lib/sheet'
-import type { SheetData } from '../types/api'
+import type { Comment, CommentKind, SheetData } from '../types/api'
 
 interface SheetGridProps {
   sheet: SheetData
   readOnly: boolean
   selected: CellPosition
   onSelectedChange: Dispatch<SetStateAction<CellPosition>>
-  /** Cells with an open comment get a corner mark. */
-  commentedCells: ReadonlySet<string | null>
+  /** Open comments by cell name. Each kind has its own corner mark. */
+  commentsByCell: ReadonlyMap<string, Comment[]>
   onChange: (sheet: SheetData) => void
 }
 
@@ -53,7 +53,7 @@ export function SheetGrid({
   readOnly,
   selected,
   onSelectedChange: setSelected,
-  commentedCells,
+  commentsByCell,
   onChange,
 }: SheetGridProps) {
   const [draft, setDraftState] = useState<Draft | null>(null)
@@ -203,7 +203,7 @@ export function SheetGrid({
                 key={row}
                 row={row}
                 calculator={calculator}
-                commentedCells={commentedCells}
+                commentsByCell={commentsByCell}
                 selectedColumn={selected.row === row ? selected.column : null}
                 draft={selected.row === row ? draft : null}
                 onSelect={(column) => {
@@ -228,7 +228,7 @@ export function SheetGrid({
 interface SheetRowProps {
   row: number
   calculator: SheetCalculator
-  commentedCells: ReadonlySet<string | null>
+  commentsByCell: ReadonlyMap<string, Comment[]>
   selectedColumn: number | null
   draft: Draft | null
   onSelect: (column: number) => void
@@ -236,6 +236,33 @@ interface SheetRowProps {
   onDraftChange: (text: string) => void
   onEditKeyDown: (event: KeyboardEvent) => void
   onEditBlur: () => void
+}
+
+const CORNERS: Record<CommentKind, { label: string; style: string }> = {
+  comment: {
+    label: 'Has a comment',
+    style: 'right-0 top-0 border-r-amber-500 border-t-amber-500',
+  },
+  suggestion: {
+    label: 'Has a suggestion',
+    style: 'bottom-0 right-0 border-b-brand-500 border-r-brand-500',
+  },
+  note: {
+    label: 'Has a private note',
+    style: 'left-0 top-0 border-l-sage-400 border-t-sage-400',
+  },
+}
+
+function CornerMarks({ comments = [] }: { comments?: Comment[] }) {
+  const kinds = new Set(comments.map((comment) => comment.kind))
+  return [...kinds].map((kind) => (
+    <span
+      key={kind}
+      role="img"
+      aria-label={CORNERS[kind].label}
+      className={`absolute border-[5px] border-transparent ${CORNERS[kind].style}`}
+    />
+  ))
 }
 
 function displayStyle(value: CellValue): string {
@@ -247,7 +274,7 @@ const SheetRow = memo(
   function SheetRow({
     row,
     calculator,
-    commentedCells,
+    commentsByCell,
     selectedColumn,
     draft,
     onSelect,
@@ -297,12 +324,7 @@ const SheetRow = memo(
               ) : (
                 (isSelected && draft?.text) || value
               )}
-              {commentedCells.has(name) && (
-                <span
-                  title="Has a comment"
-                  className="absolute right-0 top-0 border-4 border-b-transparent border-l-transparent border-r-amber-500 border-t-amber-500"
-                />
-              )}
+              <CornerMarks comments={commentsByCell.get(name)} />
             </td>
           )
         })}
@@ -312,7 +334,7 @@ const SheetRow = memo(
   // Handlers change on every render, but only the selected row uses ones that read current state.
   (before, after) =>
     before.calculator === after.calculator &&
-    before.commentedCells === after.commentedCells &&
+    before.commentsByCell === after.commentsByCell &&
     before.selectedColumn === null &&
     after.selectedColumn === null,
 )

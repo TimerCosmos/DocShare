@@ -1,7 +1,14 @@
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react'
 import { useCallback, useEffect, useMemo } from 'react'
-import { BackgroundColor, Color, FontFamily, FontSize, TextStyle } from '@tiptap/extension-text-style'
+import {
+  BackgroundColor,
+  Color,
+  FontFamily,
+  FontSize,
+  TextStyle,
+} from '@tiptap/extension-text-style'
 import StarterKit from '@tiptap/starter-kit'
+import { useCommentHover } from '../hooks/useCommentHover'
 import { useComments } from '../hooks/useComments'
 import { useSidePanel } from '../hooks/useSidePanel'
 import { useDocumentFonts } from '../hooks/useDocumentFonts'
@@ -18,6 +25,7 @@ import { toMarkdown } from '../lib/exportMarkdown'
 import { ListStyle } from '../lib/listStyle'
 import { canEdit } from '../lib/roles'
 import type { Comment, DocumentDetail } from '../types/api'
+import { CommentHoverCard } from './CommentHoverCard'
 import type { Annotations } from './CommentsTab'
 import { DocumentDetails } from './DocumentDetails'
 import { DocumentOutline } from './DocumentOutline'
@@ -124,8 +132,7 @@ export function TextEditor({ doc, onReloadRequested }: FileEditorProps) {
   function locate(comment: Comment) {
     if (!editor) return null
     return (
-      commentRange(editor, comment.id) ??
-      findQuote(editor.state.doc, comment.quote, comment.anchor)
+      commentRange(editor, comment.id) ?? findQuote(editor.state.doc, comment.quote, comment.anchor)
     )
   }
 
@@ -158,6 +165,13 @@ export function TextEditor({ doc, onReloadRequested }: FileEditorProps) {
     },
   }
 
+  const { hover, hoverHandlers } = useCommentHover((target) => {
+    const element = target.closest<HTMLElement>('.comment-avatars')
+    if (!element) return null
+    const ids = element.dataset.commentIds?.split(',') ?? []
+    return { element, comments: openComments.filter((comment) => ids.includes(comment.id)) }
+  })
+
   return (
     <EditorShell
       doc={doc}
@@ -183,7 +197,10 @@ export function TextEditor({ doc, onReloadRequested }: FileEditorProps) {
           <DocumentOutline editor={editor} />
         </aside>
 
-        <main className="min-w-0 flex-1 overflow-y-auto px-3 py-6 sm:px-6 print:overflow-visible print:p-0">
+        <main
+          {...hoverHandlers}
+          className="min-w-0 flex-1 overflow-y-auto px-3 py-6 sm:px-6 print:overflow-visible print:p-0"
+        >
           <div
             className={`doc-editor mx-auto min-h-full w-full max-w-[54rem] rounded-sm border border-sage-200 bg-white px-6 py-10 sm:px-16 sm:py-14 print:max-w-none print:border-0 print:p-0 dark:border-sage-800 dark:bg-sage-900 dark:print:bg-white ${
               mayEdit ? 'cursor-text' : 'cursor-default'
@@ -195,6 +212,7 @@ export function TextEditor({ doc, onReloadRequested }: FileEditorProps) {
             )}
           </div>
         </main>
+        <CommentHoverCard hover={hover} />
       </div>
     </EditorShell>
   )

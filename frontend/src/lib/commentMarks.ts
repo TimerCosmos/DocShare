@@ -3,6 +3,7 @@ import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
 import { Plugin, PluginKey } from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import type { Comment } from '../types/api'
+import { endOfLine } from './lines'
 
 export interface TextRange {
   from: number
@@ -91,15 +92,17 @@ function track(doc: ProseMirrorNode, tracked: DecorationSet, comments: Comment[]
 function avatarGroup(comments: Comment[], onSelect: (commentId: string) => void): HTMLElement {
   const group = document.createElement('span')
   group.className = 'comment-avatars'
+  group.dataset.commentIds = comments.map((comment) => comment.id).join()
   const byAuthor = new Map(comments.map((comment) => [comment.author_id, comment]))
   for (const comment of [...byAuthor.values()].slice(0, MAX_AVATARS)) {
     const button = document.createElement('button')
     button.type = 'button'
     button.className = `comment-avatar${comment.kind === 'note' ? ' is-note' : ''}`
     button.textContent = comment.author_name.charAt(0).toUpperCase()
-    button.title =
-      comment.kind === 'note' ? 'Your private note' : `Open the comment by ${comment.author_name}`
-    button.setAttribute('aria-label', button.title)
+    button.setAttribute(
+      'aria-label',
+      comment.kind === 'note' ? 'Your private note' : `Open the comment by ${comment.author_name}`,
+    )
     // Keep the caret where it is.
     button.addEventListener('mousedown', (event) => event.preventDefault())
     button.addEventListener('click', () => onSelect(comment.id))
@@ -108,21 +111,21 @@ function avatarGroup(comments: Comment[], onSelect: (commentId: string) => void)
   return group
 }
 
-/** Draws the authors at the end of each commented paragraph, and at most one highlight. */
+/** Draws the authors at the end of each commented line, and at most one highlight. */
 function draw(
   doc: ProseMirrorNode,
   tracked: DecorationSet,
   { comments, focus }: MarkUpdate,
   onSelect: (commentId: string) => void,
 ): DecorationSet {
-  const byParagraph = new Map<number, Comment[]>()
+  const byLine = new Map<number, Comment[]>()
   for (const comment of comments) {
     const range = rangeOf(tracked, comment.id)
     if (!range) continue
-    const end = doc.resolve(range.to).end()
-    byParagraph.set(end, [...(byParagraph.get(end) ?? []), comment])
+    const end = endOfLine(doc.resolve(range.to))
+    byLine.set(end, [...(byLine.get(end) ?? []), comment])
   }
-  const decorations = [...byParagraph].map(([end, group]) =>
+  const decorations = [...byLine].map(([end, group]) =>
     Decoration.widget(end, () => avatarGroup(group, onSelect), {
       side: 1,
       // The same key keeps the same element while the user types.

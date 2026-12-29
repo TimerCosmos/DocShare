@@ -1,5 +1,6 @@
 import { useEditorState, type Editor } from '@tiptap/react'
 import type { DocumentFonts } from '../hooks/useDocumentFonts'
+import { separateSelectedLines } from '../lib/lines'
 import { ListStyleMenu, TextStyleControls } from './TextStyleControls'
 import { ToolbarButton } from './ToolbarButton'
 
@@ -59,9 +60,19 @@ export function EditorToolbar({ editor, fonts, disabled = false }: EditorToolbar
             disabled={controlsDisabled || !state?.canUndo}
             onClick={() => editor?.chain().focus().undo().run()}
           >
-            <svg className="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75">
+            <svg
+              className="h-4 w-4"
+              viewBox="0 0 20 20"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.75"
+            >
               <path strokeLinecap="round" strokeLinejoin="round" d="M7.5 6.5 4 10l3.5 3.5" />
-              <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 10h8a3.5 3.5 0 1 1 0 7H10" />
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                d="M4.5 10h8a3.5 3.5 0 1 1 0 7H10"
+              />
             </svg>
           </ToolbarButton>
           <ToolbarButton
@@ -70,9 +81,19 @@ export function EditorToolbar({ editor, fonts, disabled = false }: EditorToolbar
             disabled={controlsDisabled || !state?.canRedo}
             onClick={() => editor?.chain().focus().redo().run()}
           >
-            <svg className="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75">
+            <svg
+              className="h-4 w-4"
+              viewBox="0 0 20 20"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.75"
+            >
               <path strokeLinecap="round" strokeLinejoin="round" d="M12.5 6.5 16 10l-3.5 3.5" />
-              <path strokeLinecap="round" strokeLinejoin="round" d="M15.5 10h-8a3.5 3.5 0 1 0 0 7H10" />
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                d="M15.5 10h-8a3.5 3.5 0 1 0 0 7H10"
+              />
             </svg>
           </ToolbarButton>
         </div>
@@ -121,7 +142,14 @@ export function EditorToolbar({ editor, fonts, disabled = false }: EditorToolbar
             title="Heading 1"
             active={Boolean(state?.h1)}
             disabled={controlsDisabled}
-            onClick={() => editor?.chain().focus().toggleHeading({ level: 1 }).run()}
+            onClick={() =>
+              editor
+                ?.chain()
+                .focus()
+                .command(separateSelectedLines)
+                .toggleHeading({ level: 1 })
+                .run()
+            }
           >
             H1
           </ToolbarButton>
@@ -130,7 +158,14 @@ export function EditorToolbar({ editor, fonts, disabled = false }: EditorToolbar
             title="Heading 2"
             active={Boolean(state?.h2)}
             disabled={controlsDisabled}
-            onClick={() => editor?.chain().focus().toggleHeading({ level: 2 }).run()}
+            onClick={() =>
+              editor
+                ?.chain()
+                .focus()
+                .command(separateSelectedLines)
+                .toggleHeading({ level: 2 })
+                .run()
+            }
           >
             H2
           </ToolbarButton>
@@ -139,7 +174,14 @@ export function EditorToolbar({ editor, fonts, disabled = false }: EditorToolbar
             title="Heading 3"
             active={Boolean(state?.h3)}
             disabled={controlsDisabled}
-            onClick={() => editor?.chain().focus().toggleHeading({ level: 3 }).run()}
+            onClick={() =>
+              editor
+                ?.chain()
+                .focus()
+                .command(separateSelectedLines)
+                .toggleHeading({ level: 3 })
+                .run()
+            }
           >
             H3
           </ToolbarButton>
@@ -153,9 +195,17 @@ export function EditorToolbar({ editor, fonts, disabled = false }: EditorToolbar
             title="Bulleted list"
             active={Boolean(state?.bulletList)}
             disabled={controlsDisabled}
-            onClick={() => editor?.chain().focus().toggleBulletList().run()}
+            onClick={() =>
+              editor?.chain().focus().command(separateSelectedLines).toggleBulletList().run()
+            }
           >
-            <svg className="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75">
+            <svg
+              className="h-4 w-4"
+              viewBox="0 0 20 20"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.75"
+            >
               <circle cx="4" cy="5.5" r="1" fill="currentColor" stroke="none" />
               <circle cx="4" cy="10" r="1" fill="currentColor" stroke="none" />
               <circle cx="4" cy="14.5" r="1" fill="currentColor" stroke="none" />
@@ -167,13 +217,48 @@ export function EditorToolbar({ editor, fonts, disabled = false }: EditorToolbar
             title="Numbered list"
             active={Boolean(state?.orderedList)}
             disabled={controlsDisabled}
-            onClick={() => editor?.chain().focus().toggleOrderedList().run()}
+            onClick={() =>
+              editor?.chain().focus().command(separateSelectedLines).toggleOrderedList().run()
+            }
           >
-            <svg className="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75">
+            <svg
+              className="h-4 w-4"
+              viewBox="0 0 20 20"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.75"
+            >
               <path strokeLinecap="round" d="M8.5 5.5h8M8.5 10h8M8.5 14.5h8" />
-              <text x="2.2" y="7" fontSize="5.5" fill="currentColor" stroke="none" fontFamily="sans-serif">1</text>
-              <text x="2.2" y="11.5" fontSize="5.5" fill="currentColor" stroke="none" fontFamily="sans-serif">2</text>
-              <text x="2.2" y="16" fontSize="5.5" fill="currentColor" stroke="none" fontFamily="sans-serif">3</text>
+              <text
+                x="2.2"
+                y="7"
+                fontSize="5.5"
+                fill="currentColor"
+                stroke="none"
+                fontFamily="sans-serif"
+              >
+                1
+              </text>
+              <text
+                x="2.2"
+                y="11.5"
+                fontSize="5.5"
+                fill="currentColor"
+                stroke="none"
+                fontFamily="sans-serif"
+              >
+                2
+              </text>
+              <text
+                x="2.2"
+                y="16"
+                fontSize="5.5"
+                fill="currentColor"
+                stroke="none"
+                fontFamily="sans-serif"
+              >
+                3
+              </text>
             </svg>
           </ToolbarButton>
           {editor && <ListStyleMenu editor={editor} />}
