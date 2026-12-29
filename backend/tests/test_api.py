@@ -184,8 +184,8 @@ def test_seed_is_idempotent_across_restarts(tmp_path: Path) -> None:
         try:
             assert alice.login("alice@demo.test", DEMO_PASSWORD).status_code == 200
             assert bob.login("bob@demo.test", DEMO_PASSWORD).status_code == 200
-            assert len(alice.get("/api/documents").json()["owned"]) == 1
-            assert len(bob.get("/api/documents").json()["shared"]) == 1
+            assert len(alice.get("/api/documents").json()["owned"]) == 3
+            assert len(bob.get("/api/documents").json()["shared"]) == 3
         finally:
             alice.close()
             bob.close()
@@ -502,7 +502,7 @@ def test_title_normalization_and_share_validation_and_cascade_delete(
         )
         assert remaining_shares == 0
         assert db.scalar(select(func.count(User.id))) == 3
-        assert db.scalar(select(func.count(Document.id))) == 1
+        assert db.get(Document, UUID(untitled["id"])) is None
 
 
 def test_documents_listed_newest_first(login_as: Any) -> None:
@@ -1012,3 +1012,34 @@ def test_comments_are_announced_to_everyone_but_notes_are_not(
     bob.post(url, json={"kind": "note", "body": "For me"})
     assert announced == [2]
     assert [item["body"] for item in bob.get(url).json()] == ["For all", "For me"]
+
+
+def test_demo_accounts_cover_every_access_level(login_as: Any) -> None:
+    alice = login_as("alice@demo.test")
+    bob = login_as("bob@demo.test")
+    carol = login_as("carol@demo.test")
+
+    def roles(person: Any) -> dict[str, str]:
+        files = person.get("/api/documents").json()
+        return {
+            item["title"]: item["current_user_role"] for item in files["owned"] + files["shared"]
+        }
+
+    assert roles(bob)["Launch plan"] == "commenter"
+    assert roles(bob)["Team budget"] == "editor"
+    assert roles(carol)["Launch plan"] == "viewer"
+    assert roles(alice)["Writing guide"] == "manager"
+
+    launch = next(
+        item for item in alice.get("/api/documents").json()["owned"] if item["title"] == "Launch plan"
+    )
+    url = f"/api/documents/{launch['id']}"
+    content = alice.get(url).json()["content_html"]
+    comments = alice.get(f"{url}/comments").json()
+    assert {item["kind"] for item in comments} == {"comment", "suggestion", "note"}
+    # Each quote must be in the text, or its comment would have no place to appear.
+    assert all(item["quote"] in content for item in comments)
+    assert len(alice.get(f"{url}/versions").json()) == 2
+    # The samples behave like any other file.
+    saved = alice.patch(url, json={"content_html": "<p>New</p>", "version": launch["version"]})
+    assert saved.status_code == 200

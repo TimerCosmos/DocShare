@@ -5,7 +5,7 @@ A lightweight collaborative document editor inspired by Google Docs, built with 
 ## Features
 
 - **Secure authentication**: Email + password **Sign Up**, **Sign In**, and **Sign Out** with memory-hard `scrypt` password hashing, password strength validation, `HttpOnly` + `SameSite=Lax` signed session cookies, server-side session revocation (`user_sessions` table), and session-bound `X-CSRF-Token` CSRF protection on all state-changing requests.
-- **Document management**: Separate **My documents** and **Shared with me** lists (newest first), document creation, inline click-to-rename, and owner-only deletion.
+- **Document management**: Separate **My files** and **Shared with me** sections (newest first), filtered by documents or sheets, document creation, inline click-to-rename, and owner-only deletion.
 - **Workspace**: Full-width home with search, templates, and cards that show a live preview and your access level. Light, dark, and system themes.
 - **Export**: Markdown download, or PDF through the browser's print window (always dark text on white).
 - **Sheets**: Editable grid (26 columns, up to 500 rows) with formulas (`+ - * / ^`, `SUM`, `AVERAGE`, `MIN`, `MAX`, `COUNT`), undo, paste from Excel, and CSV import and export.
@@ -14,19 +14,26 @@ A lightweight collaborative document editor inspired by Google Docs, built with 
 - **Autosave & conflict safety**: Single-flight autosave 1 second after typing stops, leave-page flush + tab-close warning, a prompt before leaving when a save fails, atomic SQL version checks (`409 Conflict` stops saving and offers **Reload** and **Copy my version**).
 - **Sharing & access control**: Single shared access helper across all document endpoints (`404` for no access, `403` for non-owner share/delete actions), viewer, commenter, editor, and manager roles, and live share notifications.
 - **Comments, suggestions and notes**: Select text or a cell to comment, propose a replacement, or keep a note only you can see. Everyone with access sees comments live; the author's picture sits at the end of the commented paragraph. Editors accept or reject suggestions. The pictures are drawn over the text and never saved into it.
-- **Version history**: One version per person per 10 minutes of editing (the last 50 are kept), with preview and restore. A restore is itself a new version, so it can be undone.
+- **Version history**: One version per person per 10 minutes of editing (the last 50 are kept). Compare any two versions, or restore one. A restore is itself a new version, so it can be undone.
 - **File import**: Import `.txt`, `.md`, `.docx`, and `.csv` files up to 2 MB, sanitized through `nh3` on every save and import. Images inside `.docx` files are not imported.
 
 ---
 
 ## Demo Accounts
 
-On startup, tables are created automatically (`Base.metadata.create_all`) and three demo users plus one welcome document (owned by Alice, shared with Bob) are seeded if missing. You can also create new accounts from the **Create account** tab on `/login` (or `/register`).
+Three accounts and a set of sample files are created at startup if they are missing. All use the password `DemoPass123` (change it with `DEMO_USER_PASSWORD` before the first start). You can also create your own account on the sign-in page.
 
-Default password for all seeded demo accounts: `DemoPass123` (configurable via `DEMO_USER_PASSWORD`).
+| Name | Email | Launch plan | Team budget | Writing guide | Customer interviews |
+| --- | --- | --- | --- | --- | --- |
+| Alice | `alice@demo.test` | Owner | Owner | Manager | Viewer |
+| Bob | `bob@demo.test` | Commenter | Editor | Owner | |
+| Carol | `carol@demo.test` | Viewer | | | Owner |
 
-| Name | Email | Initial Documents |
-| --- | --- | --- |
+**Launch plan** comes with a comment, a suggestion and an earlier version to compare. The sample files are shared by everyone who tries the demo. A sample that has been deleted comes back when the server restarts.
+
+See `SUBMISSION.md` for a five-minute tour and `ARCHITECTURE.md` for the design decisions.
+
+--- | --- | --- |
 | Alice | `alice@demo.test` | Owns **Welcome to DocShare** |
 | Bob | `bob@demo.test` | Editor on **Welcome to DocShare** (shared by Alice) |
 | Carol | `carol@demo.test` | None |
@@ -215,32 +222,17 @@ npm run build && npm run test:e2e
 ## Project Structure
 
 ```text
-DocShare/
-├── Dockerfile
-├── .env.example
-├── .gitignore
-├── README.md
-├── backend/
-│   ├── pytest.ini
-│   ├── requirements.txt
-│   ├── app/
-│   │   ├── config.py          # Settings & postgresql:// -> postgresql+psycopg:// rewrite
-│   │   ├── database.py        # SQLAlchemy 2 engine (pool_pre_ping=True) & SQLite FK pragma
-│   │   ├── dependencies.py    # FastAPI DB, HttpOnly cookie session & CSRF dependencies
-│   │   ├── main.py            # App factory, lifespan (schema check + create_all + seed), SPA fallback
-│   │   ├── models.py          # User, UserSession, Document, DocumentShare ORM models
-│   │   ├── schemas.py         # Pydantic request/response schemas
-│   │   ├── routes/            # Thin route handlers (health, auth, documents, shares)
-│   │   └── services/          # Business logic (auth, password, documents, shares, import, sanitization, seed)
-│   └── tests/
-│       ├── conftest.py
-│       └── test_api.py
-└── frontend/
-    ├── vite.config.ts
-    └── src/
-        ├── api/client.ts      # Single typed API client with credentials & X-CSRF-Token
-        ├── types/api.ts       # Shared TypeScript API interfaces
-        ├── context/           # AuthContext (HttpOnly cookie session via /api/me)
-        ├── components/        # EditorToolbar, ShareDialog
-        └── pages/             # LoginPage (Sign in / Create account), DocumentsPage, EditorPage
+backend/app/
+  routes/       Thin HTTP handlers
+  services/     The rules: access, saving, sharing, comments, history, import, demo data
+  models.py     Database tables
+  schemas.py    Request and response shapes
+backend/tests/  API tests
+frontend/src/
+  api/          One typed API client
+  pages/        Sign in, home, editor
+  components/   Screens and controls
+  hooks/        Autosave, comments, fonts
+  lib/          Formulas, Markdown export, comment positions, version comparison
+frontend/e2e/   Browser tests
 ```
