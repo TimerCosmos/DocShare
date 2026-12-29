@@ -960,8 +960,8 @@ def test_version_history_merges_autosaves_and_restores(login_as: Any) -> None:
     alice.post(f"/api/documents/{doc_id}/shares", json={"email": "carol@demo.test"})
     url = f"/api/documents/{doc_id}"
 
-    for version, person, text in ((1, alice, "a1"), (2, alice, "a2"), (3, bob, "b1")):
-        saved = person.patch(url, json={"content_html": f"<p>{text}</p>", "version": version})
+    for version, person, content in ((1, alice, "a1"), (2, alice, "a2"), (3, bob, "b1")):
+        saved = person.patch(url, json={"content_html": f"<p>{content}</p>", "version": version})
         assert saved.status_code == 200
 
     versions = carol.get(f"{url}/versions").json()

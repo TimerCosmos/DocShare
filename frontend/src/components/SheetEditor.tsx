@@ -1,9 +1,22 @@
-import { useState, type KeyboardEvent } from 'react'
+import { useMemo, useState, type KeyboardEvent } from 'react'
 import { useAutosave } from '../hooks/useAutosave'
+import { useComments } from '../hooks/useComments'
 import { downloadText } from '../lib/download'
-import { calculatedRows, EMPTY_SHEET, MAX_ROWS, toCsv } from '../lib/sheet'
+import { canEdit } from '../lib/roles'
+import {
+  calculatedRows,
+  cellName,
+  cellPosition,
+  EMPTY_SHEET,
+  MAX_ROWS,
+  toCsv,
+  writeCells,
+  type CellPosition,
+} from '../lib/sheet'
 import type { SheetData } from '../types/api'
 import { secondaryButton } from './buttonStyles'
+import type { Annotations } from './CommentsTab'
+import { DocumentDetails } from './DocumentDetails'
 import { EditorShell } from './EditorShell'
 import { ExportMenu } from './ExportMenu'
 import { SheetGrid } from './SheetGrid'
@@ -19,16 +32,22 @@ interface History {
 }
 
 export function SheetEditor({ doc, onReloadRequested }: FileEditorProps) {
-  const canEdit = doc.current_user_role !== 'viewer'
+  const mayEdit = canEdit(doc.current_user_role)
   const initialSheet = doc.sheet_data ?? EMPTY_SHEET
   const [history, setHistory] = useState<History>({ past: [], present: initialSheet, future: [] })
   const sheet = history.present
+  const [selected, setSelected] = useState<CellPosition>({ row: 0, column: 0 })
+  const comments = useComments(doc.id)
+  const commentedCells = useMemo(
+    () => new Set(comments.open.map((comment) => comment.anchor)),
+    [comments.open],
+  )
   const autosave = useAutosave({
     documentId: doc.id,
     kind: 'sheet',
     initialDraft: { title: doc.title, content: JSON.stringify(initialSheet) },
     initialVersion: doc.version,
-    enabled: canEdit,
+    enabled: mayEdit,
   })
 
   function show(next: History) {
@@ -66,6 +85,26 @@ export function SheetEditor({ doc, onReloadRequested }: FileEditorProps) {
     event.preventDefault()
   }
 
+  const selectedName = cellName(selected)
+  const annotations: Annotations = {
+    comments,
+    target: {
+      quote: sheet.cells[selectedName] ?? '',
+      anchor: selectedName,
+      label: selectedName,
+    },
+    reveal(comment) {
+      const position = cellPosition(comment.anchor)
+      if (position && position.row < sheet.rows) setSelected(position)
+    },
+    apply(comment) {
+      const position = cellPosition(comment.anchor)
+      if (!position || (sheet.cells[cellName(position)] ?? '') !== comment.quote) return false
+      change(writeCells(sheet, position, [[comment.replacement ?? '']]))
+      return true
+    },
+  }
+
   return (
     <EditorShell
       doc={doc}
@@ -75,6 +114,8 @@ export function SheetEditor({ doc, onReloadRequested }: FileEditorProps) {
           .map((row) => row.join('\t'))
           .join('\n')
       }
+      annotations={annotations}
+      details={<DocumentDetails editor={null} doc={doc} />}
       onReloadRequested={onReloadRequested}
       renderExport={(title) => (
         <ExportMenu
@@ -86,8 +127,15 @@ export function SheetEditor({ doc, onReloadRequested }: FileEditorProps) {
       )}
     >
       <div onKeyDown={handleShortcut} className="flex min-h-0 flex-1 flex-col">
-        <SheetGrid sheet={sheet} readOnly={!canEdit} onChange={change} />
-        {canEdit && (
+        <SheetGrid
+          sheet={sheet}
+          readOnly={!mayEdit}
+          selected={selected}
+          onSelectedChange={setSelected}
+          commentedCells={commentedCells}
+          onChange={change}
+        />
+        {mayEdit && (
           <div className="flex shrink-0 items-center gap-2 border-t border-sage-200 bg-sage-50 px-4 py-2 print:hidden dark:border-sage-800 dark:bg-sage-900">
             <button
               type="button"

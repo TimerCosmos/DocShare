@@ -200,6 +200,32 @@
   color: var(--color-brand-300);
 }
 
+/* Commented text. These marks are drawn over the document and are not part of it. */
+.comment-highlight {
+  background-color: rgba(250, 190, 40, 0.28);
+  border-bottom: 2px solid rgba(217, 140, 20, 0.7);
+  cursor: pointer;
+}
+
+.comment-highlight.comment-suggestion {
+  background-color: rgba(69, 176, 143, 0.22);
+  border-bottom-color: var(--color-brand-500);
+}
+
+.comment-highlight.comment-note {
+  background-color: rgba(138, 157, 151, 0.22);
+  border-bottom-style: dotted;
+  border-bottom-color: var(--color-sage-400);
+}
+
+.comment-highlight.is-active {
+  background-color: rgba(250, 190, 40, 0.55);
+}
+
+.comment-highlight.comment-suggestion.is-active {
+  background-color: rgba(69, 176, 143, 0.45);
+}
+
 /* Miniature first-page hover preview typography */
 .doc-preview-page {
   color: var(--color-sage-800);
@@ -319,6 +345,11 @@
 
 /* Printing (and "Save as PDF") always uses dark text on white, whatever the screen theme is. */
 @media print {
+  .comment-highlight {
+    background: none !important;
+    border: 0 !important;
+  }
+
   @page {
     margin: 18mm;
   }

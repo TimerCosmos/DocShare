@@ -5,7 +5,9 @@ import {
   useRef,
   useState,
   type ClipboardEvent,
+  type Dispatch,
   type KeyboardEvent,
+  type SetStateAction,
 } from 'react'
 import { SheetCalculator, type CellValue } from '../lib/formulas'
 import {
@@ -22,6 +24,10 @@ import type { SheetData } from '../types/api'
 interface SheetGridProps {
   sheet: SheetData
   readOnly: boolean
+  selected: CellPosition
+  onSelectedChange: Dispatch<SetStateAction<CellPosition>>
+  /** Cells with an open comment get a corner mark. */
+  commentedCells: ReadonlySet<string | null>
   onChange: (sheet: SheetData) => void
 }
 
@@ -42,8 +48,14 @@ const ARROWS: Record<string, [row: number, column: number]> = {
   ArrowRight: [0, 1],
 }
 
-export function SheetGrid({ sheet, readOnly, onChange }: SheetGridProps) {
-  const [selected, setSelected] = useState<CellPosition>({ row: 0, column: 0 })
+export function SheetGrid({
+  sheet,
+  readOnly,
+  selected,
+  onSelectedChange: setSelected,
+  commentedCells,
+  onChange,
+}: SheetGridProps) {
   const [draft, setDraftState] = useState<Draft | null>(null)
   // Read by blur handlers, which can run before the state change above has rendered.
   const draftRef = useRef<Draft | null>(null)
@@ -170,9 +182,16 @@ export function SheetGrid({ sheet, readOnly, onChange }: SheetGridProps) {
         <table className="table-fixed border-separate border-spacing-0 text-sm">
           <thead>
             <tr>
-              <th aria-label="Row" className={`${headerCell} sticky left-0 top-0 z-20 w-14 min-w-14`} />
+              <th
+                aria-label="Row"
+                className={`${headerCell} sticky left-0 top-0 z-20 w-14 min-w-14`}
+              />
               {COLUMNS.map((column) => (
-                <th key={column} scope="col" className={`${headerCell} sticky top-0 z-10 h-8 w-32 min-w-32`}>
+                <th
+                  key={column}
+                  scope="col"
+                  className={`${headerCell} sticky top-0 z-10 h-8 w-32 min-w-32`}
+                >
                   {columnName(column)}
                 </th>
               ))}
@@ -184,6 +203,7 @@ export function SheetGrid({ sheet, readOnly, onChange }: SheetGridProps) {
                 key={row}
                 row={row}
                 calculator={calculator}
+                commentedCells={commentedCells}
                 selectedColumn={selected.row === row ? selected.column : null}
                 draft={selected.row === row ? draft : null}
                 onSelect={(column) => {
@@ -208,6 +228,7 @@ export function SheetGrid({ sheet, readOnly, onChange }: SheetGridProps) {
 interface SheetRowProps {
   row: number
   calculator: SheetCalculator
+  commentedCells: ReadonlySet<string | null>
   selectedColumn: number | null
   draft: Draft | null
   onSelect: (column: number) => void
@@ -226,6 +247,7 @@ const SheetRow = memo(
   function SheetRow({
     row,
     calculator,
+    commentedCells,
     selectedColumn,
     draft,
     onSelect,
@@ -256,7 +278,7 @@ const SheetRow = memo(
                 onSelect(column)
               }}
               onDoubleClick={onEdit}
-              className={`h-8 max-w-32 truncate border-b border-r border-sage-200 px-2 text-sage-900 cursor-cell dark:border-sage-800 dark:text-sage-100 ${displayStyle(value)} ${
+              className={`relative h-8 max-w-32 truncate border-b border-r border-sage-200 px-2 text-sage-900 cursor-cell dark:border-sage-800 dark:text-sage-100 ${displayStyle(value)} ${
                 isSelected ? 'outline-2 -outline-offset-2 outline-brand-500' : ''
               }`}
             >
@@ -275,6 +297,12 @@ const SheetRow = memo(
               ) : (
                 (isSelected && draft?.text) || value
               )}
+              {commentedCells.has(name) && (
+                <span
+                  title="Has a comment"
+                  className="absolute right-0 top-0 border-4 border-b-transparent border-l-transparent border-r-amber-500 border-t-amber-500"
+                />
+              )}
             </td>
           )
         })}
@@ -284,6 +312,7 @@ const SheetRow = memo(
   // Handlers change on every render, but only the selected row uses ones that read current state.
   (before, after) =>
     before.calculator === after.calculator &&
+    before.commentedCells === after.commentedCells &&
     before.selectedColumn === null &&
     after.selectedColumn === null,
 )

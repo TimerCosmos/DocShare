@@ -25,7 +25,7 @@ export interface AuthSessionResponse {
   csrf_token: string
 }
 
-export type ShareRole = 'viewer' | 'editor' | 'manager'
+export type ShareRole = 'viewer' | 'commenter' | 'editor' | 'manager'
 export type DocumentRole = 'owner' | ShareRole
 
 export type DocumentKind = 'document' | 'sheet'
@@ -72,6 +72,46 @@ export interface DocumentUpdateInput {
   content_html?: string
   sheet_data?: SheetData
   version: number
+}
+
+export type CommentKind = 'comment' | 'suggestion' | 'note'
+export type CommentStatus = 'open' | 'resolved' | 'accepted' | 'rejected'
+
+export interface Comment {
+  id: string
+  parent_id: string | null
+  author_id: number
+  author_name: string
+  kind: CommentKind
+  status: CommentStatus
+  body: string
+  quote: string
+  /** A position in a document or a cell name in a sheet. */
+  anchor: string | null
+  replacement: string | null
+  closed_by_name: string | null
+  created_at: string
+}
+
+export interface CommentCreateInput {
+  kind: CommentKind
+  body: string
+  parent_id?: string
+  quote?: string
+  anchor?: string | null
+  replacement?: string | null
+}
+
+export interface DocumentVersion {
+  id: string
+  title: string
+  author_name: string
+  updated_at: string
+}
+
+export interface DocumentVersionDetail extends DocumentVersion {
+  content_html: string
+  sheet_data: SheetData | null
 }
 
 export interface DocumentFont {

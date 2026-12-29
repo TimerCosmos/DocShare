@@ -12,7 +12,9 @@ A lightweight collaborative document editor inspired by Google Docs, built with 
 - **Text formatting**: Fonts, sizes, text and highlight colors, list styles, and up to five uploaded fonts per document that every reader sees.
 - **Rich text editor**: Page-like Tiptap 3 editor with an outline of headings, document details, and reactive toolbar controls (Bold, Italic, Underline, H1, H2, H3, Bulleted list, Numbered list, Undo, Redo).
 - **Autosave & conflict safety**: Single-flight autosave 1 second after typing stops, leave-page flush + tab-close warning, a prompt before leaving when a save fails, atomic SQL version checks (`409 Conflict` stops saving and offers **Reload** and **Copy my version**).
-- **Sharing & access control**: Single shared access helper across all document endpoints (`404` for no access, `403` for non-owner share/delete actions), viewer, editor, and manager roles, and live share notifications.
+- **Sharing & access control**: Single shared access helper across all document endpoints (`404` for no access, `403` for non-owner share/delete actions), viewer, commenter, editor, and manager roles, and live share notifications.
+- **Comments, suggestions and notes**: Select text or a cell to comment, propose a replacement, or keep a note only you can see. Replies and live notifications for the people involved; editors accept or reject suggestions. The marks are drawn over the text and never saved into it.
+- **Version history**: One version per person per 10 minutes of editing (the last 50 are kept), with preview and restore. A restore is itself a new version, so it can be undone.
 - **File import**: Import `.txt`, `.md`, `.docx`, and `.csv` files up to 2 MB, sanitized through `nh3` on every save and import. Images inside `.docx` files are not imported.
 
 ---

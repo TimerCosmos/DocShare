@@ -1,11 +1,16 @@
 import type {
   AuthSessionResponse,
+  Comment,
+  CommentCreateInput,
+  CommentStatus,
   DocumentCreateInput,
   DocumentDetail,
   DocumentFont,
   DocumentListResponse,
   DocumentShare,
   DocumentUpdateInput,
+  DocumentVersion,
+  DocumentVersionDetail,
   HealthResponse,
   LoginInput,
   NotificationItem,
@@ -197,6 +202,57 @@ export const api = {
       method: 'POST',
       body: formData,
     })
+  },
+
+  listComments(documentId: string): Promise<Comment[]> {
+    return request<Comment[]>(`/documents/${encodeURIComponent(documentId)}/comments`)
+  },
+
+  addComment(documentId: string, input: CommentCreateInput): Promise<Comment> {
+    return request<Comment>(`/documents/${encodeURIComponent(documentId)}/comments`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(input),
+    })
+  },
+
+  setCommentStatus(documentId: string, id: string, status: CommentStatus): Promise<Comment> {
+    return request<Comment>(
+      `/documents/${encodeURIComponent(documentId)}/comments/${encodeURIComponent(id)}`,
+      {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status }),
+      },
+    )
+  },
+
+  deleteComment(documentId: string, id: string): Promise<void> {
+    return request<void>(
+      `/documents/${encodeURIComponent(documentId)}/comments/${encodeURIComponent(id)}`,
+      { method: 'DELETE' },
+    )
+  },
+
+  listVersions(documentId: string): Promise<DocumentVersion[]> {
+    return request<DocumentVersion[]>(`/documents/${encodeURIComponent(documentId)}/versions`)
+  },
+
+  getVersion(documentId: string, id: string): Promise<DocumentVersionDetail> {
+    return request<DocumentVersionDetail>(
+      `/documents/${encodeURIComponent(documentId)}/versions/${encodeURIComponent(id)}`,
+    )
+  },
+
+  restoreVersion(documentId: string, id: string, version: number): Promise<{ version: number }> {
+    return request<{ version: number }>(
+      `/documents/${encodeURIComponent(documentId)}/versions/${encodeURIComponent(id)}/restore`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ version }),
+      },
+    )
   },
 
   listFonts(documentId: string): Promise<DocumentFont[]> {
