@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { createBrowserRouter, Navigate, Outlet } from 'react-router-dom'
 import { NotificationToast } from './components/NotificationBell'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import { NotificationProvider } from './context/NotificationContext'
@@ -25,32 +25,12 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
   return <>{children}</>
 }
 
-export function App() {
+function AppProviders() {
   return (
     <ThemeProvider>
       <AuthProvider>
         <NotificationProvider>
-          <Routes>
-            <Route path="/login" element={<LoginPage initialMode="login" />} />
-            <Route path="/register" element={<LoginPage initialMode="register" />} />
-            <Route
-              path="/"
-              element={
-                <ProtectedRoute>
-                  <DocumentsPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/documents/:id"
-              element={
-                <ProtectedRoute>
-                  <EditorPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
+          <Outlet />
           <NotificationToast />
         </NotificationProvider>
       </AuthProvider>
@@ -58,4 +38,29 @@ export function App() {
   )
 }
 
-export default App
+export const router = createBrowserRouter([
+  {
+    element: <AppProviders />,
+    children: [
+      { path: '/login', element: <LoginPage initialMode="login" /> },
+      { path: '/register', element: <LoginPage initialMode="register" /> },
+      {
+        path: '/',
+        element: (
+          <ProtectedRoute>
+            <DocumentsPage />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: '/documents/:id',
+        element: (
+          <ProtectedRoute>
+            <EditorPage />
+          </ProtectedRoute>
+        ),
+      },
+      { path: '*', element: <Navigate to="/" replace /> },
+    ],
+  },
+])

@@ -7,17 +7,10 @@ import { EditorToolbar } from '../components/EditorToolbar'
 import { NotificationBell } from '../components/NotificationBell'
 import { ShareDialog } from '../components/ShareDialog'
 import { ThemeToggle } from '../components/ThemeToggle'
+import { UnsavedChangesGuard } from '../components/UnsavedChangesGuard'
 import { useAuth } from '../context/AuthContext'
+import { useAutosave } from '../hooks/useAutosave'
 import type { DocumentDetail } from '../types/api'
-
-const AUTOSAVE_DELAY_MS = 1000
-
-type SaveStatus = 'saved' | 'dirty' | 'saving' | 'error' | 'conflict'
-
-interface DraftSnapshot {
-  title: string
-  contentHtml: string
-}
 
 function normalizeDisplayTitle(raw: string): string {
   const trimmed = raw.trim().slice(0, 200).trim()
@@ -40,10 +33,9 @@ function DocumentEditor({ initialDoc, onReloadRequested }: DocumentEditorProps) 
 
   const [title, setTitle] = useState(initialDoc.title)
   const [isEditingTitle, setIsEditingTitle] = useState(false)
-  const [saveStatus, setSaveStatus] = useState<SaveStatus>('saved')
-  const [saveErrorDetail, setSaveErrorDetail] = useState<string | null>(null)
   const [copiedConflict, setCopiedConflict] = useState(false)
   const [reloadingConflict, setReloadingConflict] = useState(false)
+  const [reloadError, setReloadError] = useState<string | null>(null)
 
   const [shareOpen, setShareOpen] = useState(false)
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false)
@@ -51,119 +43,17 @@ function DocumentEditor({ initialDoc, onReloadRequested }: DocumentEditorProps) 
   const [deleteError, setDeleteError] = useState<string | null>(null)
 
   const docId = initialDoc.id
-  const versionRef = useRef<number>(initialDoc.version)
-  const lastSavedRef = useRef<DraftSnapshot>({
-    title: initialDoc.title,
-    contentHtml: initialDoc.content_html || '<p></p>',
-  })
-  const latestDraftRef = useRef<DraftSnapshot>({
-    title: initialDoc.title,
-    contentHtml: initialDoc.content_html || '<p></p>',
-  })
-  const isSavingRef = useRef(false)
-  const inFlightSaveRef = useRef<Promise<boolean> | null>(null)
-  const conflictRef = useRef(false)
-  const deletedRef = useRef(false)
-  const isEditingTitleRef = useRef(false)
-  const debounceTimerRef = useRef<number | null>(null)
   const titleInputRef = useRef<HTMLInputElement | null>(null)
-
-  const clearDebounce = useCallback(() => {
-    if (debounceTimerRef.current !== null) {
-      window.clearTimeout(debounceTimerRef.current)
-      debounceTimerRef.current = null
-    }
-  }, [])
-
-  const isDirty = useCallback((): boolean => {
-    if (!canEdit || deletedRef.current) return false
-    return (
-      latestDraftRef.current.title !== lastSavedRef.current.title ||
-      latestDraftRef.current.contentHtml !== lastSavedRef.current.contentHtml
-    )
-  }, [canEdit])
-
-  const flushSave = useCallback(async (): Promise<boolean> => {
-    clearDebounce()
-    if (!canEdit || conflictRef.current || deletedRef.current) {
-      return !conflictRef.current
-    }
-
-    if (isSavingRef.current) {
-      return inFlightSaveRef.current ?? Promise.resolve(true)
-    }
-
-    if (!isDirty()) {
-      setSaveStatus('saved')
-      return true
-    }
-
-    const snapshot: DraftSnapshot = { ...latestDraftRef.current }
-    const versionToSend = versionRef.current
-
-    isSavingRef.current = true
-    setSaveStatus('saving')
-    setSaveErrorDetail(null)
-
-    const savePromise = (async (): Promise<boolean> => {
-      try {
-        const updated = await api.updateDocument(docId, {
-          title: snapshot.title,
-          content_html: snapshot.contentHtml,
-          version: versionToSend,
-        })
-
-        versionRef.current = updated.version
-        lastSavedRef.current = snapshot
-        isSavingRef.current = false
-
-        if (!isEditingTitleRef.current && latestDraftRef.current.title === snapshot.title) {
-          latestDraftRef.current = { ...latestDraftRef.current, title: updated.title }
-          lastSavedRef.current = { ...lastSavedRef.current, title: updated.title }
-          setTitle(updated.title)
-        }
-
-        const typedDuringSave =
-          latestDraftRef.current.title !== snapshot.title ||
-          latestDraftRef.current.contentHtml !== snapshot.contentHtml
-
-        if (typedDuringSave && !conflictRef.current && !deletedRef.current) {
-          return await flushSave()
-        }
-
-        setSaveStatus('saved')
-        return true
-      } catch (err: unknown) {
-        isSavingRef.current = false
-        if (err instanceof ApiError && err.status === 409) {
-          conflictRef.current = true
-          clearDebounce()
-          setSaveStatus('conflict')
-          return false
-        }
-        setSaveStatus('error')
-        setSaveErrorDetail(err instanceof Error ? err.message : "Couldn't save")
-        return false
-      } finally {
-        inFlightSaveRef.current = null
-      }
-    })()
-
-    inFlightSaveRef.current = savePromise
-    return savePromise
-  }, [canEdit, clearDebounce, docId, isDirty])
-
-  const scheduleAutosave = useCallback(() => {
-    if (!canEdit || conflictRef.current || deletedRef.current) return
-    clearDebounce()
-    if (!isSavingRef.current) {
-      setSaveStatus('dirty')
-    }
-    debounceTimerRef.current = window.setTimeout(() => {
-      debounceTimerRef.current = null
-      void flushSave()
-    }, AUTOSAVE_DELAY_MS)
-  }, [canEdit, clearDebounce, flushSave])
+  const autosave = useAutosave({
+    documentId: docId,
+    initialDraft: {
+      title: initialDoc.title,
+      contentHtml: initialDoc.content_html || '<p></p>',
+    },
+    initialVersion: initialDoc.version,
+    enabled: canEdit,
+  })
+  const { status: saveStatus, errorDetail: saveErrorDetail } = autosave
 
   const editor = useEditor({
     extensions: [
@@ -175,17 +65,11 @@ function DocumentEditor({ initialDoc, onReloadRequested }: DocumentEditorProps) 
     editable: canEdit,
     content: initialDoc.content_html || '<p></p>',
     onCreate({ editor: createdEditor }) {
-      const normalized = createdEditor.getHTML()
-      lastSavedRef.current = { ...lastSavedRef.current, contentHtml: normalized }
-      latestDraftRef.current = { ...latestDraftRef.current, contentHtml: normalized }
+      // Tiptap may normalize stored HTML; that alone is not an unsaved change.
+      autosave.setBaseline({ contentHtml: createdEditor.getHTML() })
     },
     onUpdate({ editor: activeEditor }) {
-      if (!canEdit) return
-      latestDraftRef.current = {
-        ...latestDraftRef.current,
-        contentHtml: activeEditor.getHTML(),
-      }
-      scheduleAutosave()
+      autosave.update({ contentHtml: activeEditor.getHTML() })
     },
   })
 
@@ -194,105 +78,37 @@ function DocumentEditor({ initialDoc, onReloadRequested }: DocumentEditorProps) 
   }, [title])
 
   useEffect(() => {
-    isEditingTitleRef.current = isEditingTitle
     if (isEditingTitle && titleInputRef.current) {
       titleInputRef.current.focus()
       titleInputRef.current.select()
     }
   }, [isEditingTitle])
 
-  useEffect(() => {
-    if (!canEdit) return
-    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
-      if (isSavingRef.current || isDirty()) {
-        if (!conflictRef.current && !isSavingRef.current && isDirty()) {
-          api.updateDocumentKeepalive(docId, {
-            title: latestDraftRef.current.title,
-            content_html: latestDraftRef.current.contentHtml,
-            version: versionRef.current,
-          })
-        }
-        event.preventDefault()
-        event.returnValue = ''
-      }
-    }
-
-    window.addEventListener('beforeunload', handleBeforeUnload)
-    return () => {
-      window.removeEventListener('beforeunload', handleBeforeUnload)
-    }
-  }, [canEdit, docId, isDirty])
-
-  useEffect(() => {
-    return () => {
-      clearDebounce()
-      if (
-        canEdit &&
-        !deletedRef.current &&
-        !conflictRef.current &&
-        !isSavingRef.current &&
-        (latestDraftRef.current.title !== lastSavedRef.current.title ||
-          latestDraftRef.current.contentHtml !== lastSavedRef.current.contentHtml)
-      ) {
-        api.updateDocumentKeepalive(docId, {
-          title: latestDraftRef.current.title,
-          content_html: latestDraftRef.current.contentHtml,
-          version: versionRef.current,
-        })
-      }
-    }
-  }, [canEdit, clearDebounce, docId])
-
   function handleTitleChange(nextTitle: string) {
-    if (!canEdit) return
     setTitle(nextTitle)
-    latestDraftRef.current = {
-      ...latestDraftRef.current,
-      title: nextTitle,
-    }
-    scheduleAutosave()
+    autosave.update({ title: normalizeDisplayTitle(nextTitle) })
   }
 
   function finishTitleEditing() {
     setIsEditingTitle(false)
-    const normalized = normalizeDisplayTitle(latestDraftRef.current.title)
-    if (normalized !== title) {
-      setTitle(normalized)
-    }
-    if (latestDraftRef.current.title !== normalized) {
-      latestDraftRef.current = { ...latestDraftRef.current, title: normalized }
-    }
-    if (isDirty() && !conflictRef.current) {
-      void flushSave()
-    }
-  }
-
-  async function handleBackClick(event: React.MouseEvent<HTMLAnchorElement>) {
-    event.preventDefault()
-    if (canEdit && !conflictRef.current && !deletedRef.current) {
-      if (isDirty() || isSavingRef.current) {
-        const ok = await flushSave()
-        if (!ok && conflictRef.current) {
-          return
-        }
-      }
-    }
-    navigate('/')
+    setTitle(normalizeDisplayTitle(title))
+    void autosave.flush()
   }
 
   async function handleConflictReload() {
     setReloadingConflict(true)
+    setReloadError(null)
     try {
       await onReloadRequested()
     } catch (err: unknown) {
-      setSaveErrorDetail(err instanceof Error ? err.message : 'Failed to reload document.')
+      setReloadError(err instanceof Error ? err.message : 'Failed to reload document.')
       setReloadingConflict(false)
     }
   }
 
   async function handleCopyMyVersion() {
     const plainText = editor ? editor.getText() : ''
-    const exportText = `${normalizeDisplayTitle(latestDraftRef.current.title)}\n\n${plainText}`
+    const exportText = `${normalizeDisplayTitle(title)}\n\n${plainText}`
     try {
       await navigator.clipboard.writeText(exportText)
     } catch {
@@ -313,12 +129,10 @@ function DocumentEditor({ initialDoc, onReloadRequested }: DocumentEditorProps) 
     setDeleting(true)
     setDeleteError(null)
     try {
-      clearDebounce()
-      deletedRef.current = true
       await api.deleteDocument(docId)
+      autosave.discard()
       navigate('/', { replace: true })
     } catch (err: unknown) {
-      deletedRef.current = false
       setDeleteError(err instanceof Error ? err.message : 'Could not delete document.')
       setDeleting(false)
     }
@@ -334,7 +148,6 @@ function DocumentEditor({ initialDoc, onReloadRequested }: DocumentEditorProps) 
           <div className="flex min-w-0 flex-1 items-center gap-3">
             <Link
               to="/"
-              onClick={handleBackClick}
               className="shrink-0 inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-slate-50"
             >
               ← Documents
@@ -401,7 +214,7 @@ function DocumentEditor({ initialDoc, onReloadRequested }: DocumentEditorProps) 
                     <span title={saveErrorDetail ?? undefined}>Couldn&apos;t save</span>
                     <button
                       type="button"
-                      onClick={() => void flushSave()}
+                      onClick={() => void autosave.flush()}
                       className="rounded border border-red-300 bg-red-50 px-2 py-0.5 font-medium text-red-700 hover:bg-red-100 cursor-pointer dark:border-red-800 dark:bg-red-950/60 dark:text-red-300 dark:hover:bg-red-900/60"
                     >
                       Retry
@@ -454,7 +267,7 @@ function DocumentEditor({ initialDoc, onReloadRequested }: DocumentEditorProps) 
             <div>
               <span className="font-semibold">This document changed elsewhere.</span>{' '}
               <span className="text-amber-800 dark:text-amber-200">
-                Autosave is paused so your changes aren&apos;t overwritten.
+                {reloadError ?? 'Autosave is paused so nothing is overwritten.'}
               </span>
             </div>
             <div className="flex items-center gap-2">
@@ -500,6 +313,8 @@ function DocumentEditor({ initialDoc, onReloadRequested }: DocumentEditorProps) 
           <EditorContent editor={editor} />
         </div>
       </main>
+
+      <UnsavedChangesGuard autosave={autosave} />
 
       {shareOpen && user && (
         <ShareDialog
