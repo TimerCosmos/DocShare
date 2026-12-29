@@ -130,6 +130,40 @@ docker run --rm -p 8000:8000 \
 
 ---
 
+## Google Cloud Run & GitHub Actions CI/CD
+
+- **GCP Project**: `PersonalProjects` (`personalprojects-yk`, region `asia-south1`)
+- **Cloud Run Service**: `docshare` (`https://docshare-605829200818.asia-south1.run.app`)
+- **CI/CD Workflow**: `.github/workflows/ci-cd.yml`
+  - Pull requests targeting `main` run backend `pytest` and frontend `tsc -b && vite build`.
+  - Pushes to `main` (and manual `workflow_dispatch` runs) run CI, authenticate to Google Cloud via keyless Workload Identity Federation (OIDC), push the Docker image to Artifact Registry, deploy to Cloud Run, and smoke-test `/api/health`.
+
+### Connecting Neon PostgreSQL via Secret Manager
+
+Store your Neon connection string in Secret Manager and attach it to Cloud Run (future GitHub Actions deploys use `--update-secrets` so `DATABASE_URL` is preserved automatically):
+
+```powershell
+# 1. Create secret and add your Neon connection string (no trailing newline)
+gcloud secrets create DOCSHARE_DATABASE_URL --replication-policy=automatic --project=personalprojects-yk
+[System.IO.File]::WriteAllText("$env:TEMP\neon_url.txt", "postgresql://neondb_owner:YOUR_PASSWORD@YOUR_NEON_HOST/neondb?sslmode=require&channel_binding=require")
+gcloud secrets versions add DOCSHARE_DATABASE_URL --data-file="$env:TEMP\neon_url.txt" --project=personalprojects-yk
+Remove-Item "$env:TEMP\neon_url.txt" -Force
+
+# 2. Grant the Cloud Run runtime service account access
+gcloud secrets add-iam-policy-binding DOCSHARE_DATABASE_URL `
+  --member="serviceAccount:docshare-run@personalprojects-yk.iam.gserviceaccount.com" `
+  --role="roles/secretmanager.secretAccessor" `
+  --project=personalprojects-yk
+
+# 3. Attach secret to Cloud Run
+gcloud run services update docshare `
+  --region=asia-south1 `
+  --project=personalprojects-yk `
+  --update-secrets="DATABASE_URL=DOCSHARE_DATABASE_URL:latest"
+```
+
+---
+
 ## Tests
 
 Backend integration tests run via `pytest` against an isolated temporary SQLite database per test:
