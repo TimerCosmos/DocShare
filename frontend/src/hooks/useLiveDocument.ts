@@ -126,6 +126,10 @@ export function useLiveDocument(
     }
   }, [doc.id, userId, noticeVersion, report])
 
+  const isShared = people.length > 0
+  const { setShared } = autosave
+  useEffect(() => setShared(isShared), [isShared, setShared])
+
   // A save that arrived while this user was typing can be brought in once they are done.
   useEffect(() => {
     if (autosave.status !== 'saved') return

@@ -44,7 +44,7 @@ Routes only translate HTTP. The rules live in `backend/app/services` and do not 
 
 ## Key decisions
 
-**Saving uses version numbers.** Every save sends the version it started from. One SQL `UPDATE` checks that version and raises it, so two people cannot silently overwrite each other. The second person sees "changed elsewhere" and can copy their text before reloading. Only one save runs at a time, and leaving the page waits for the save or asks first.
+**Saving uses version numbers.** Every save sends the version it started from. One SQL `UPDATE` checks that version and raises it, so two people cannot silently overwrite each other. The second person sees "changed elsewhere" and can copy their text before reloading. Someone working alone is saved when they pause. While another person has the file open, saving happens every 1.5 seconds, so they can follow along without extra requests the rest of the time. Only one save runs at a time, and leaving the page waits for the save or asks first.
 
 **One function decides access.** `get_accessible_document_with_role` is used by every document, sharing, comment, font and history route. No access returns 404, so the existence of a document is not revealed. Access without the needed permission returns 403.
 

@@ -1,6 +1,6 @@
 import { createDocument, Extension, type Editor } from '@tiptap/react'
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
-import { Plugin, PluginKey, Selection } from '@tiptap/pm/state'
+import { Plugin, PluginKey, Selection, TextSelection } from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import { personColor, type PersonHere } from './liveEvents'
 
@@ -57,7 +57,7 @@ export function showPeers(editor: Editor, people: PersonHere[]): void {
 
 /** Changes only the part that differs, so that carets, selections and comments stay in place. */
 export function applyRemoteContent(editor: Editor, html: string): void {
-  const { doc, tr } = editor.state
+  const { doc, selection, tr } = editor.state
   const next = createDocument(html, editor.schema)
   const start = doc.content.findDiffStart(next.content)
   const end = doc.content.findDiffEnd(next.content)
@@ -71,6 +71,9 @@ export function applyRemoteContent(editor: Editor, html: string): void {
   const change = tr.doc.eq(next)
     ? tr
     : editor.state.tr.replaceWith(0, doc.content.size, next.content)
+  // Text that arrives exactly at this user's caret goes after it, and must not carry it along.
+  const place = (position: number) => change.doc.resolve(change.mapping.map(position, -1))
+  change.setSelection(TextSelection.between(place(selection.anchor), place(selection.head)))
   editor.view.dispatch(
     change
       .setMeta(REMOTE_CHANGE, true)

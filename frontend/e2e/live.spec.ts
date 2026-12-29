@@ -108,3 +108,57 @@ test('a commenter keeps their selection while someone else types', async ({ page
   await bob.getByRole('button', { name: 'Comment', exact: true }).click()
   await expect(bob.locator('.comment-highlight')).toHaveText('Pick these words.')
 })
+
+test('text arrives while the other person is still typing, without moving this caret', async ({
+  page,
+  browser,
+}) => {
+  await signIn(page)
+  const id = await createDocument(page, '<p>Same line.</p>', 'Follow')
+  await shareDocument(page, id, 'bob@demo.test', 'editor')
+  await openFromList(page, id)
+  const bob = await openAs(browser, 'bob@demo.test', id)
+
+  // Both carets are at the very end of the text.
+  await typeAtEnd(bob, '!')
+  await expect(page.locator('.tiptap')).toContainText('Same line.!')
+  await page.locator('.tiptap').click()
+  await page.waitForTimeout(250)
+  await page.keyboard.press('Control+End')
+
+  let isTyping = true
+  const typing = page.keyboard
+    .type(' This goes on and on without any pause at all, for quite a while.', { delay: 90 })
+    .then(() => {
+      isTyping = false
+    })
+  await expect(bob.locator('.tiptap')).toContainText('This goes on', { timeout: 4000 })
+  expect(isTyping).toBe(true)
+  await typing
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('Next line.')
+  await expect(bob.locator('.tiptap')).toContainText('Next line.')
+  await expect(page.locator('.tiptap p').first().locator('.peer-caret')).toHaveCount(1)
+
+  await bob.keyboard.type('[Bob]')
+  await expect(page.locator('.tiptap p').first()).toContainText('Same line.![Bob] This goes on')
+  await expect(page.getByRole('alert')).toHaveCount(0)
+})
+
+test('someone working alone is saved once typing pauses, not continuously', async ({ page }) => {
+  await signIn(page)
+  const id = await createDocument(page, '<p>Alone.</p>', 'Alone')
+  await openFromList(page, id)
+  let saves = 0
+  page.on('request', (request) => {
+    if (request.method() === 'PATCH') saves += 1
+  })
+  await page.locator('.tiptap').click()
+  await page.keyboard.press('Control+End')
+  await page.keyboard.type(' Forty letters typed without any pausing.', { delay: 90 })
+  expect(saves).toBe(0)
+  await expect
+    .poll(async () => (await readDocument(page, id)).content_html)
+    .toContain('without any pausing.')
+  expect(saves).toBe(1)
+})
