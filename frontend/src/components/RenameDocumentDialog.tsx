@@ -23,27 +23,27 @@ export function RenameDocumentDialog({ doc, onClose, onRenamed }: RenameDocument
       onRenamed(await api.updateDocument(doc.id, { title, version: doc.version }))
     } catch (err: unknown) {
       if (err instanceof ApiError && err.status === 409) {
-        setError('Someone just changed this document. Refresh the page and try again.')
+        setError('Someone just changed this file. Refresh the page and try again.')
       } else {
-        setError(err instanceof Error ? err.message : 'Could not rename document.')
+        setError(err instanceof Error ? err.message : 'Could not rename this file.')
       }
       setSaving(false)
     }
   }
 
   return (
-    <Modal title="Rename document" onClose={onClose}>
+    <Modal title={`Rename ${doc.kind}`} onClose={onClose}>
       <form onSubmit={(event) => void handleSubmit(event)} className="mt-4">
         <input
           type="text"
-          aria-label="Document title"
+          aria-label="Title"
           autoFocus
           maxLength={200}
           value={title}
           disabled={saving}
           onFocus={(event) => event.target.select()}
           onChange={(event) => setTitle(event.target.value)}
-          placeholder="Untitled document"
+          placeholder={`Untitled ${doc.kind}`}
           className="w-full rounded-lg border border-sage-300 bg-white px-3 py-2 text-sm text-sage-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 dark:border-sage-700 dark:bg-sage-800 dark:text-sage-100"
         />
         {error && (

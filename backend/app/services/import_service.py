@@ -1,3 +1,4 @@
+import csv
 import html
 import io
 from pathlib import Path
@@ -10,10 +11,18 @@ import markdown
 from sqlalchemy.orm import Session
 
 from app.models import Document, User
+from app.schemas import SheetData
 from app.services.document_service import create_document
+from app.sheet_limits import (
+    DEFAULT_SHEET_ROWS,
+    MAX_CELL_LENGTH,
+    MAX_SHEET_CHARACTERS,
+    MAX_SHEET_ROWS,
+    SHEET_COLUMNS,
+)
 
 MAX_IMPORT_BYTES = 2 * 1024 * 1024  # 2 MB
-ALLOWED_EXTENSIONS: frozenset[str] = frozenset({".txt", ".md", ".docx"})
+ALLOWED_EXTENSIONS: frozenset[str] = frozenset({".txt", ".md", ".docx", ".csv"})
 
 
 def _text_to_html(text: str) -> str:
@@ -43,6 +52,36 @@ def _decode_utf8(data: bytes, label: str) -> str:
         ) from exc
 
 
+def _csv_to_sheet(text: str) -> SheetData:
+    try:
+        rows = list(csv.reader(io.StringIO(text, newline="")))
+    except csv.Error as exc:
+        raise HTTPException(status_code=400, detail="Could not read the .csv file.") from exc
+
+    if len(rows) > MAX_SHEET_ROWS or any(len(row) > SHEET_COLUMNS for row in rows):
+        raise HTTPException(
+            status_code=400,
+            detail=f"Sheets hold up to {MAX_SHEET_ROWS} rows and {SHEET_COLUMNS} columns. "
+            "Split the .csv file and try again.",
+        )
+
+    cells = {
+        f"{chr(ord('A') + column)}{row_number}": value.strip()
+        for row_number, row in enumerate(rows, start=1)
+        for column, value in enumerate(row)
+        if value.strip()
+    }
+    if (
+        any(len(value) > MAX_CELL_LENGTH for value in cells.values())
+        or sum(map(len, cells.values())) > MAX_SHEET_CHARACTERS
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail="This .csv file holds too much text for a sheet.",
+        )
+    return SheetData(rows=max(len(rows), DEFAULT_SHEET_ROWS), cells=cells)
+
+
 def import_document(
     db: Session,
     owner: User,
@@ -56,7 +95,7 @@ def import_document(
     if extension not in ALLOWED_EXTENSIONS:
         raise HTTPException(
             status_code=400,
-            detail="Unsupported file type. Please upload a .txt, .md, or .docx file.",
+            detail="Unsupported file type. Please upload a .txt, .md, .docx, or .csv file.",
         )
 
     if len(data) > MAX_IMPORT_BYTES:
@@ -64,6 +103,11 @@ def import_document(
             status_code=413,
             detail="File is too large. Maximum allowed size is 2 MB.",
         )
+
+    title = Path(safe_name).stem
+    if extension == ".csv":
+        sheet = _csv_to_sheet(_decode_utf8(data, ".csv"))
+        return create_document(db, owner, kind="sheet", title=title, sheet_data=sheet)
 
     if extension == ".txt":
         text = _decode_utf8(data, ".txt")
@@ -81,5 +125,4 @@ def import_document(
                 detail="Could not read the .docx file. Make sure it is a valid, uncorrupted Word document.",
             ) from exc
 
-    title = Path(safe_name).stem
     return create_document(db, owner, title=title, content_html=raw_html)

@@ -5,6 +5,7 @@ export interface SavedDocument {
   title: string
   version: number
   content_html: string
+  sheet_data: { rows: number; cells: Record<string, string> }
 }
 
 export async function signIn(page: Page, email = 'alice@demo.test'): Promise<void> {
