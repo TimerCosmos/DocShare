@@ -1,4 +1,3 @@
-from datetime import datetime, timezone
 from uuid import UUID
 
 from fastapi import HTTPException
@@ -8,16 +7,14 @@ from sqlalchemy.orm import Session, joinedload
 from app.models import Document, Notification, User, utc_now
 from app.schemas import NotificationOut
 from app.services.notification_hub import NotificationHub
+from app.timestamps import as_utc
 
 ROLE_LABELS = {
     "viewer": "Viewer",
+    "commenter": "Commenter",
     "editor": "Editor",
     "manager": "Manager",
 }
-
-
-def _as_utc(dt: datetime) -> datetime:
-    return dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt.astimezone(timezone.utc)
 
 
 def to_notification_out(notification: Notification) -> NotificationOut:
@@ -29,33 +26,27 @@ def to_notification_out(notification: Notification) -> NotificationOut:
         actor_name=notification.actor.name if notification.actor else None,
         message=notification.message,
         is_read=notification.is_read,
-        created_at=_as_utc(notification.created_at),
+        created_at=as_utc(notification.created_at),
     )
 
 
-def create_share_notification(
+def create_notification(
     db: Session,
     *,
     recipient: User,
     actor: User,
     document: Document,
-    role: str,
-    notification_type: str = "document_shared",
+    notification_type: str,
+    message: str,
     hub: NotificationHub | None = None,
 ) -> Notification:
-    role_label = ROLE_LABELS.get(role, role.capitalize())
-    if notification_type == "role_updated":
-        message = f'{actor.name} updated your access on "{document.title}" to {role_label}.'
-    else:
-        message = f'{actor.name} shared "{document.title}" with you as {role_label}.'
-
     notification = Notification(
         recipient_id=recipient.id,
         actor_id=actor.id,
         document_id=document.id,
         type=notification_type,
         document_title=document.title,
-        message=message,
+        message=message[:320],
         is_read=False,
         created_at=utc_now(),
     )
@@ -73,6 +64,32 @@ def create_share_notification(
         hub.publish(recipient.id, to_notification_out(saved).model_dump(mode="json"))
 
     return saved
+
+
+def create_share_notification(
+    db: Session,
+    *,
+    recipient: User,
+    actor: User,
+    document: Document,
+    role: str,
+    notification_type: str = "document_shared",
+    hub: NotificationHub | None = None,
+) -> Notification:
+    role_label = ROLE_LABELS.get(role, role.capitalize())
+    if notification_type == "role_updated":
+        message = f'{actor.name} updated your access on "{document.title}" to {role_label}.'
+    else:
+        message = f'{actor.name} shared "{document.title}" with you as {role_label}.'
+    return create_notification(
+        db,
+        recipient=recipient,
+        actor=actor,
+        document=document,
+        notification_type=notification_type,
+        message=message,
+        hub=hub,
+    )
 
 
 def list_notifications(

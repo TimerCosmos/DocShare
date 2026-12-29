@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
 import hmac
 import secrets
 from uuid import UUID
@@ -18,22 +18,19 @@ from app.services.password_service import (
     validate_password_strength,
     verify_password,
 )
+from app.timestamps import as_utc
 
 JWT_ALGORITHM = "HS256"
 SESSION_COOKIE_NAME = "docshare_session"
 CSRF_COOKIE_NAME = "docshare_csrf"
 
 
-def _as_utc(dt: datetime) -> datetime:
-    return dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt.astimezone(timezone.utc)
-
-
 def _sign_session_jwt(session: UserSession, settings: Settings) -> str:
     payload = {
         "sub": str(session.user_id),
         "jti": str(session.id),
-        "iat": _as_utc(session.created_at),
-        "exp": _as_utc(session.expires_at),
+        "iat": as_utc(session.created_at),
+        "exp": as_utc(session.expires_at),
     }
     return jwt.encode(payload, settings.jwt_secret, algorithm=JWT_ALGORITHM)
 
@@ -80,7 +77,7 @@ def authenticate_session_token(
             detail="Invalid or expired session. Please sign in again.",
         )
 
-    if session.revoked_at is not None or _as_utc(session.expires_at) <= utc_now():
+    if session.revoked_at is not None or as_utc(session.expires_at) <= utc_now():
         raise HTTPException(
             status_code=401,
             detail="Session has expired or been signed out. Please sign in again.",

@@ -5,20 +5,20 @@ from sqlalchemy.orm import Session
 
 from app.dependencies import get_current_user, get_db, get_notification_hub
 from app.models import DocumentShare, User
-from app.schemas import ShareCreateRequest, ShareOut, ShareRole, ShareUpdateRequest
+from app.schemas import ShareCreateRequest, ShareOut, ShareUpdateRequest
 from app.services import share_service
+from app.services.document_service import as_share_role
 from app.services.notification_hub import NotificationHub
 
 router = APIRouter(prefix="/documents/{document_id}/shares", tags=["shares"])
 
 
 def _to_share_out(share: DocumentShare) -> ShareOut:
-    role: ShareRole = share.role if share.role in ("viewer", "editor", "manager") else "viewer"
     return ShareOut(
         user_id=share.user_id,
         email=share.user.email,
         name=share.user.name,
-        role=role,
+        role=as_share_role(share.role),
     )
 
 

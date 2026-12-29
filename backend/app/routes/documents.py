@@ -1,4 +1,3 @@
-from datetime import datetime, timezone
 from uuid import UUID
 
 from fastapi import APIRouter, Body, Depends, File, Response, UploadFile, status
@@ -16,12 +15,9 @@ from app.schemas import (
 )
 from app.services import document_service, import_service
 from app.services.sanitization import make_preview_html
+from app.timestamps import as_utc
 
 router = APIRouter(prefix="/documents", tags=["documents"])
-
-
-def _as_utc(dt: datetime) -> datetime:
-    return dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt.astimezone(timezone.utc)
 
 
 def _to_summary(doc: Document, role: DocumentRole) -> DocumentSummaryOut:
@@ -36,8 +32,8 @@ def _to_summary(doc: Document, role: DocumentRole) -> DocumentSummaryOut:
         preview_html=make_preview_html(doc.content_html),
         sheet_data=doc.sheet_data,
         version=doc.version,
-        created_at=_as_utc(doc.created_at),
-        updated_at=_as_utc(doc.updated_at),
+        created_at=as_utc(doc.created_at),
+        updated_at=as_utc(doc.updated_at),
     )
 
 
@@ -54,8 +50,8 @@ def _to_detail(doc: Document, role: DocumentRole) -> DocumentDetailOut:
         preview_html=make_preview_html(doc.content_html),
         sheet_data=doc.sheet_data,
         version=doc.version,
-        created_at=_as_utc(doc.created_at),
-        updated_at=_as_utc(doc.updated_at),
+        created_at=as_utc(doc.created_at),
+        updated_at=as_utc(doc.updated_at),
     )
 
 
